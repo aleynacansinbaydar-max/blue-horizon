@@ -1,120 +1,170 @@
 <!DOCTYPE html>
 <html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>BLUE HORIZON — Göcek & Fethiye</title>
-  </head>
-  <body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#061b2b" />
+  <meta name="description" content="Blue Horizon - Yacht Maneuver Simulator" />
+  <title>Blue Horizon | Yacht Simulator</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <div id="game">
     <canvas id="renderCanvas"></canvas>
 
-    <!-- Üst HUD -->
-    <div id="hud">
-      <div class="hud-left">
-        <div class="hud-card">
-          <span class="label">HIZ</span>
-          <span id="speed-val" class="value">0.0 <small>KT</small></span>
-        </div>
-        <div class="hud-card">
-          <span class="label">VİTES</span>
-          <span id="gear-val" class="value gear-n">N</span>
-        </div>
-        <div class="hud-card">
-          <span class="label">DERİNLİK</span>
-          <span id="depth-val" class="value">12.4 <small>m</small></span>
-        </div>
-        <div class="hud-card">
-          <span class="label">RÜZGÂR</span>
-          <span id="wind-val" class="value">6 <small>KT KD</small></span>
+    <div id="top-hud">
+      <div class="brand">
+        <span class="brand-mark">BH</span>
+        <div>
+          <strong>BLUE HORIZON</strong>
+          <small>YACHT SIMULATOR</small>
         </div>
       </div>
 
-      <div class="hud-center">
-        <div class="hud-card compass-card">
-          <span id="zone-label" class="label">GÖCEK KÖRFEZİ</span>
-          <span id="compass-val" class="value">000° K</span>
+      <div class="hud-stats">
+        <div class="stat">
+          <small>HIZ</small>
+          <strong><span id="speed">0.0</span> kn</strong>
+        </div>
+        <div class="stat">
+          <small>VİTES</small>
+          <strong id="gear">N</strong>
+        </div>
+        <div class="stat">
+          <small>DERİNLİK</small>
+          <strong><span id="depth">18</span> m</strong>
+        </div>
+        <div class="stat">
+          <small>RÜZGAR</small>
+          <strong id="wind">8 kn</strong>
         </div>
       </div>
 
-      <div class="hud-right">
-        <button id="btn-time" class="hud-btn">☀️ GÜNDÜZ</button>
-        <button id="btn-map" class="hud-btn">🗺️ HARİTA</button>
-        <button id="btn-anchor" class="hud-btn">⚓ DEMİR AT</button>
-        <button id="btn-camera" class="hud-btn">🎥 KAMERA</button>
-      </div>
-    </div>
-
-    <!-- Mini Harita -->
-    <canvas id="minimap" width="128" height="128" title="Haritayı açmak için dokun"></canvas>
-
-    <!-- Uyarı / Durum Mesajı -->
-    <div id="alert-box" class="hidden"></div>
-
-    <!-- Demir Zinciri Paneli (Sadece demirliyken görünür) -->
-    <div id="anchor-panel" class="hidden">
-      <span class="label">ZİNCİR UZUNLUĞU</span>
-      <input id="chain-slider" type="range" min="10" max="60" value="30" />
-      <span id="chain-val" class="value-sm">30m</span>
-    </div>
-
-    <!-- Tam Ekran Harita Modalı -->
-    <div id="map-modal" class="hidden">
-      <div class="map-card">
-        <div class="map-header">
-          <div>
-            <h3>GÖCEK & FETHİYE DENİZ HARİTASI</h3>
-            <p class="map-sub">Rota belirlemek için bir koya dokun</p>
-          </div>
-          <button id="btn-close-map" class="hud-btn">✕ KAPAT</button>
-        </div>
-        <canvas id="full-map" width="560" height="360"></canvas>
-        <div class="map-legend">
-          <span><i class="dot dot-yacht"></i> Yatın</span>
-          <span><i class="dot dot-bay"></i> Koy / Marina</span>
-          <span><i class="dot dot-target"></i> Seçili Rota</span>
-        </div>
+      <div class="top-actions">
+        <button id="timeBtn">☀️</button>
+        <button id="mapBtn">🗺️ HARİTA</button>
+        <button id="cameraBtn">📷</button>
+        <button id="anchorBtn">⚓ DEMİR</button>
       </div>
     </div>
 
-    <!-- Sol: Dümen Joystick -->
-    <div id="joystick-zone">
-      <div id="joystick-base">
-        <div id="joystick-knob"></div>
+    <div id="left-info">
+      <div class="info-card">
+        <small>BULUNDUĞUN BÖLGE</small>
+        <strong id="zone">Göcek Körfezi</strong>
       </div>
-      <div class="control-label">DÜMEN</div>
-    </div>
-
-    <!-- Sağ: Gaz Kolu -->
-    <div id="throttle-zone">
-      <div class="throttle-track">
-        <div class="throttle-center-line"></div>
-        <input
-          id="throttle-slider"
-          type="range"
-          min="-100"
-          max="100"
-          value="0"
-          step="1"
-          aria-label="Gaz Kontrolü"
-        />
-      </div>
-      <div class="control-label">GAZ (İLERİ / GERİ)</div>
-    </div>
-
-    <!-- Mobilde Dikey Ekran Uyarısı -->
-    <div id="rotate-overlay">
-      <div class="rotate-card">
-        <div class="rotate-icon">📱↻</div>
-        <h2>Yatay Ekrana Geçin</h2>
-        <p>BLUE HORIZON'u en rahat yatay ekranda kullanabilirsiniz.</p>
+      <div class="info-card">
+        <small>PUSULA</small>
+        <strong id="compass">000°</strong>
       </div>
     </div>
 
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+    <div id="minimap-panel">
+      <div class="panel-heading">
+        <span>SEYRÜSEFER</span>
+        <button id="expandMapBtn">↗</button>
+      </div>
+      <canvas id="minimap"></canvas>
+      <div id="map-distance">Hedef seçilmedi</div>
+    </div>
+
+    <div id="alertBox" class="alert-box hidden"></div>
+
+    <div id="anchorPanel" class="floating-panel hidden">
+      <div class="panel-heading">
+        <strong>⚓ DEMİR KONTROLÜ</strong>
+        <button id="closeAnchor">✕</button>
+      </div>
+      <label for="chainSlider">Zincir uzunluğu</label>
+      <input id="chainSlider" type="range" min="5" max="100" value="30" />
+      <strong><span id="chainValue">30</span> metre</strong>
+      <div id="anchorAdvice">Demir atmaya hazır.</div>
+    </div>
+
+    <div id="mapModal" class="modal hidden">
+      <div class="modal-window map-window">
+        <div class="panel-heading">
+          <strong>🗺️ DENİZ HARİTASI</strong>
+          <button id="closeMap">✕</button>
+        </div>
+        <div class="map-tools">
+          <span>Haritadan hedef noktana dokun.</span>
+          <button id="clearTargetBtn">Hedefi temizle</button>
+        </div>
+        <div id="full-map"></div>
+        <div id="targetInfo">Henüz hedef seçilmedi.</div>
+      </div>
+    </div>
+
+    <div id="modeModal" class="modal">
+      <div class="modal-window mode-window">
+        <div class="mode-logo">BLUE HORIZON</div>
+        <h1>Denize açıl.</h1>
+        <p>Rotanı seç ve kaptanlık becerilerini geliştir.</p>
+
+        <div class="mode-grid">
+          <button class="mode-card" data-mode="free">
+            <span>🌊</span>
+            <strong>Serbest Seyir</strong>
+            <small>Koyları keşfet, özgürce seyret.</small>
+          </button>
+          <button class="mode-card" data-mode="guest">
+            <span>🛥️</span>
+            <strong>Misafir Transferi</strong>
+            <small>Misafirleri al ve hedefe ulaştır.</small>
+          </button>
+          <button class="mode-card" data-mode="training">
+            <span>🎓</span>
+            <strong>Manevra Eğitimi</strong>
+            <small>Yanaşma, tornistan ve demir.</small>
+          </button>
+          <button class="mode-card" data-mode="practice">
+            <span>⚓</span>
+            <strong>Manevra Pratiği</strong>
+            <small>Kendi manevranı gerçekleştir.</small>
+          </button>
+          <button class="mode-card" data-mode="colreg">
+            <span>🚢</span>
+            <strong>COLREG Eğitimi</strong>
+            <small>Denizde çatışmayı önleme kuralları.</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottom-controls">
+      <div id="joystick-area">
+        <div id="joystick-base">
+          <div id="joystick-knob"></div>
+        </div>
+        <small>DÜMEN</small>
+      </div>
+
+      <div id="control-hints">
+        <div><kbd>W</kbd><kbd>S</kbd> İleri / Tornistan</div>
+        <div><kbd>A</kbd><kbd>D</kbd> Dümen</div>
+        <div><kbd>Q</kbd><kbd>E</kbd> Baş pervane</div>
+      </div>
+
+      <div id="throttle-area">
+        <label for="throttle">GAZ</label>
+        <input id="throttle" type="range" min="-100" max="100" value="0" />
+        <div class="throttle-labels">
+          <span>REV</span>
+          <strong id="throttleValue">0%</strong>
+          <span>İLERİ</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="orientationNotice">
+      <div>📱</div>
+      <strong>En iyi deneyim için telefonu yatay çevir.</strong>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
