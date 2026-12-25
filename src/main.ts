@@ -75,7 +75,7 @@ sunLight.position = new Vector3(140, 180, -100);
 // --- Prosedürel Dokular (Dış dosya indirmeden gerçekçi görünüm) ---
 function createSkyTexture(): DynamicTexture {
   const tex = new DynamicTexture("skyTex", { width: 512, height: 256 }, scene, false);
-  const ctx = tex.getContext();
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0.0, "#1565c0");
   grad.addColorStop(0.35, "#42a5f5");
