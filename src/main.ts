@@ -105,52 +105,58 @@ const modeModal = getElement("modeModal");
 function material(
   name: string,
   color: Color3,
-  specularPower = 32
+  pürüzlülük = 0.2
 ): StandardMaterial {
   const mat = new StandardMaterial(name, scene);
   mat.diffuseColor = color;
   mat.specularColor = new Color3(0.25, 0.25, 0.25);
-  mat.specularPower = specularPower;
+  const clampedRoughness = Math.max(0.05, Math.min(1, pürüzlülük));
+  mat.specularPower = Math.max(8, Math.round(128 * (1 - clampedRoughness)));
   return mat;
 }
 
 const seaMaterial = material(
   "sea",
   new Color3(0.025, 0.24, 0.36),
-  64
+  0.15
 );
 
 seaMaterial.alpha = 0.96;
 
 const hullMaterial = material(
   "hull",
-  new Color3(0.91, 0.92, 0.88)
+  new Color3(0.91, 0.92, 0.88),
+  0.25
 );
 
 const darkMaterial = material(
   "dark",
-  new Color3(0.055, 0.09, 0.12)
+  new Color3(0.055, 0.09, 0.12),
+  0.35
 );
 
 const deckMaterial = material(
   "deck",
-  new Color3(0.69, 0.56, 0.38)
+  new Color3(0.69, 0.56, 0.38),
+  0.55
 );
 
 const glassMaterial = material(
   "glass",
   new Color3(0.12, 0.31, 0.40),
-  96
+  0.1
 );
 
 const islandMaterial = material(
   "island",
-  new Color3(0.15, 0.32, 0.19)
+  new Color3(0.15, 0.32, 0.19),
+  0.75
 );
 
 const foamMaterial = material(
   "foam",
-  new Color3(0.8, 0.92, 0.95)
+  new Color3(0.8, 0.92, 0.95),
+  0.6
 );
 
 // --------------------------------------------------
@@ -548,7 +554,7 @@ function createLabel(
 
   texture.hasAlpha = true;
 
-  const context = texture.getContext();
+  const context = texture.getContext() as unknown as CanvasRenderingContext2D;
   context.font = "bold 42px Arial";
   context.fillStyle = "white";
   context.textAlign = "center";
@@ -626,7 +632,11 @@ function updateMovement(delta: number): void {
     return;
   }
 
-  const desiredSpeed = throttle * 0.085;
+  const effectiveThrottle = Math.abs(joystickY) > 0.05
+    ? joystickY * 100
+    : throttle;
+
+  const desiredSpeed = effectiveThrottle * 0.085;
   speed += (desiredSpeed - speed) * dt * 1.2;
 
   const steeringEffect =
@@ -676,8 +686,8 @@ function updateMovement(delta: number): void {
   speedElement.textContent = knots.toFixed(1);
 
   gearElement.textContent =
-    throttle > 3 ? "F" :
-    throttle < -3 ? "R" : "N";
+    effectiveThrottle > 3 ? "F" :
+    effectiveThrottle < -3 ? "R" : "N";
 
   wakeParts.forEach((part) => {
     part.visibility = Math.abs(speed) > 0.4 ? 1 : 0;
@@ -710,6 +720,7 @@ function checkCollisions(): void {
     if (distance < obstacle.radius + 5) {
       speed = 0;
       throttle = 0;
+      joystickY = 0;
       throttleInput.value = "0";
       throttleValue.textContent = "0%";
 
@@ -907,6 +918,7 @@ function toggleAnchor(): void {
 
     anchored = true;
     throttle = 0;
+    joystickY = 0;
     throttleInput.value = "0";
     throttleValue.textContent = "0%";
 
@@ -1042,7 +1054,7 @@ function initializeMap(): void {
   L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
-      attribution: "© OpenStreetMap contributors",
+      attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19
     }
   ).addTo(map);
@@ -1210,6 +1222,7 @@ function startMode(mode: GameMode): void {
     speed = 0;
     throttle = 0;
     rudder = 0;
+    joystickY = 0;
     anchored = false;
     throttleInput.value = "0";
     throttleValue.textContent = "0%";
