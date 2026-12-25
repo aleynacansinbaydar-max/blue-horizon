@@ -333,6 +333,7 @@ const camera = new FreeCamera(
   scene
 );
 scene.activeCamera = camera;
+camera.attachControl(canvas, true);
 camera.minZ = 0.1;
 camera.maxZ = 3000;
 camera.fov = 0.85;
