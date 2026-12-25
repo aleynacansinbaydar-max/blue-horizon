@@ -4,8 +4,8 @@
   background: #061b2b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --glass: rgba(5, 23, 37, .78);
-  --border: rgba(255,255,255,.14);
+  --glass: rgba(5, 23, 37, 0.78);
+  --border: rgba(255, 255, 255, 0.14);
   --accent: #61d5e8;
   --muted: #a9bfcc;
 }
@@ -17,39 +17,38 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   height: 100%;
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-}
-
-body {
   background: #061b2b;
   user-select: none;
 }
 
-button, input {
+button,
+input {
   font: inherit;
 }
 
 button {
-  color: white;
+  color: #ffffff;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: rgba(12, 42, 61, .88);
+  background: rgba(12, 42, 61, 0.88);
   border-radius: 12px;
   padding: 10px 14px;
-  transition: background .2s, transform .2s;
+  transition: background 0.2s, transform 0.2s;
 }
 
 button:active {
-  transform: scale(.96);
+  transform: scale(0.96);
 }
 
 button:hover {
-  background: rgba(36, 91, 117, .95);
+  background: rgba(36, 91, 117, 0.95);
 }
 
 #game {
@@ -106,7 +105,8 @@ button:hover {
   font-weight: 900;
 }
 
-.brand strong, .brand small {
+.brand strong,
+.brand small {
   display: block;
   letter-spacing: 1.5px;
 }
@@ -126,7 +126,8 @@ button:hover {
   gap: 6px;
 }
 
-.stat, .info-card {
+.stat,
+.info-card {
   min-width: 75px;
   padding: 9px 12px;
   border: 1px solid var(--border);
@@ -135,14 +136,16 @@ button:hover {
   backdrop-filter: blur(12px);
 }
 
-.stat small, .info-card small {
+.stat small,
+.info-card small {
   display: block;
   color: var(--muted);
   font-size: 9px;
   letter-spacing: 1px;
 }
 
-.stat strong, .info-card strong {
+.stat strong,
+.info-card strong {
   display: block;
   margin-top: 4px;
   font-size: 14px;
@@ -215,9 +218,9 @@ button:hover {
   left: 50%;
   transform: translate(-50%, -50%);
   padding: 13px 20px;
-  border: 1px solid rgba(255, 200, 90, .5);
+  border: 1px solid rgba(255, 200, 90, 0.5);
   border-radius: 12px;
-  background: rgba(75, 43, 12, .92);
+  background: rgba(75, 43, 12, 0.92);
   color: #ffe1a5;
   font-weight: 700;
   text-align: center;
@@ -266,7 +269,7 @@ button:hover {
   display: grid;
   place-items: center;
   padding: 15px;
-  background: rgba(2, 12, 22, .82);
+  background: rgba(2, 12, 22, 0.82);
   backdrop-filter: blur(9px);
 }
 
@@ -346,7 +349,7 @@ button:hover {
   min-height: 120px;
   padding: 16px;
   text-align: left;
-  background: rgba(22, 61, 82, .8);
+  background: rgba(22, 61, 82, 0.8);
 }
 
 .mode-card span {
@@ -382,12 +385,13 @@ button:hover {
   pointer-events: auto;
 }
 
-#joystick-area, #throttle-area {
+#joystick-area,
+#throttle-area {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  color: white;
+  color: #ffffff;
   font-size: 10px;
   letter-spacing: 1px;
 }
@@ -398,19 +402,19 @@ button:hover {
   place-items: center;
   width: 116px;
   height: 116px;
-  border: 2px solid rgba(255,255,255,.2);
+  border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: 50%;
-  background: rgba(4, 20, 33, .45);
+  background: rgba(4, 20, 33, 0.45);
   touch-action: none;
 }
 
 #joystick-knob {
   width: 49px;
   height: 49px;
-  border: 2px solid rgba(255,255,255,.5);
+  border: 2px solid rgba(255, 255, 255, 0.5);
   border-radius: 50%;
   background: linear-gradient(135deg, #60d9ed, #137f9f);
-  box-shadow: 0 4px 15px rgba(0,0,0,.35);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
 }
 
 #throttle-area {
@@ -435,7 +439,7 @@ button:hover {
 }
 
 .throttle-labels strong {
-  color: white;
+  color: #ffffff;
 }
 
 #control-hints {
@@ -452,7 +456,7 @@ kbd {
   padding: 2px 5px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  color: white;
+  color: #ffffff;
 }
 
 #orientationNotice {
