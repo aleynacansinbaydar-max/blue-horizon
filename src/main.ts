@@ -21,6 +21,10 @@ import * as L from "leaflet";
 
 const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
 
+if (!canvas) {
+  throw new Error("HTML element bulunamadı: renderCanvas");
+}
+
 const engine = new Engine(canvas, true, {
   preserveDrawingBuffer: false,
   stencil: true,
@@ -101,18 +105,19 @@ const modeModal = getElement("modeModal");
 function material(
   name: string,
   color: Color3,
-  roughness = 0.8
+  specularPower = 32
 ): StandardMaterial {
   const mat = new StandardMaterial(name, scene);
   mat.diffuseColor = color;
   mat.specularColor = new Color3(0.25, 0.25, 0.25);
-  mat.specularPower = 32;
+  mat.specularPower = specularPower;
   return mat;
 }
 
 const seaMaterial = material(
   "sea",
-  new Color3(0.025, 0.24, 0.36)
+  new Color3(0.025, 0.24, 0.36),
+  64
 );
 
 seaMaterial.alpha = 0.96;
@@ -134,7 +139,8 @@ const deckMaterial = material(
 
 const glassMaterial = material(
   "glass",
-  new Color3(0.12, 0.31, 0.40)
+  new Color3(0.12, 0.31, 0.40),
+  96
 );
 
 const islandMaterial = material(
@@ -329,16 +335,13 @@ yacht.position.set(18, 0, -65);
 
 const camera = new FreeCamera(
   "camera",
-  new Vector3(0, 8, -19),
+  new Vector3(18, 10, -87),
   scene
 );
 scene.activeCamera = camera;
-camera.attachControl(canvas, true);
 camera.minZ = 0.1;
 camera.maxZ = 3000;
 camera.fov = 0.85;
-
-camera.attachControl(canvas, true);
 camera.inputs.clear();
 
 function updateCamera(): void {
@@ -631,12 +634,14 @@ function updateMovement(delta: number): void {
 
   const reverseDirection = speed < -0.1 ? -1 : 1;
 
-  heading +=
-    rudder *
-    steeringEffect *
-    reverseDirection *
-    dt *
-    0.8;
+  heading = normalizeAngle(
+    heading +
+      rudder *
+      steeringEffect *
+      reverseDirection *
+      dt *
+      0.8
+  );
 
   const forward = new Vector3(
     Math.sin(heading),
@@ -832,6 +837,8 @@ function updateKeyboard(): void {
   ) {
     throttle = Number(throttleInput.value);
   }
+
+  throttleValue.textContent = `${Math.round(throttle)}%`;
 }
 
 // --------------------------------------------------
@@ -1035,7 +1042,7 @@ function initializeMap(): void {
   L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
-      attribution: "&copy; OpenStreetMap contributors",
+      attribution: "© OpenStreetMap contributors",
       maxZoom: 19
     }
   ).addTo(map);
@@ -1309,8 +1316,7 @@ function checkMissions(): void {
 // --------------------------------------------------
 
 function updateCompass(): void {
-  const degrees =
-    ((heading * 180 / Math.PI) % 360 + 360) % 360;
+  const degrees = (normalizeAngle(heading) * 180) / Math.PI;
 
   compassElement.textContent =
     `${Math.round(degrees).toString().padStart(3, "0")}°`;
