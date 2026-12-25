@@ -48,24 +48,74 @@ const joystickBase = document.getElementById("joystick-base")!;
 const joystickKnob = document.getElementById("joystick-knob")!;
 const throttleSlider = document.getElementById("throttle-slider") as HTMLInputElement;
 
-// --- Üst Görev & Mod Çubuğu (HTML'e dokunmadan dinamik eklenir) ---
+// --- Mod, Kariyer, Hasar & Mesafe Çubuğu ---
 const modeBar = document.createElement("div");
 modeBar.style.cssText =
-  "position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:8px;align-items:center;background:rgba(10,25,41,0.72);backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);color:#fff;font:600 12px system-ui;";
+  "position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:20;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;align-items:center;background:rgba(8,22,38,0.82);backdrop-filter:blur(10px);padding:6px 12px;border-radius:14px;border:1px solid rgba(255,255,255,0.18);color:#fff;font:600 11px system-ui;max-width:94vw;";
 const modeBtn = document.createElement("button");
 modeBtn.textContent = "🧭 Mod: Serbest";
 modeBtn.style.cssText =
   "background:#0ea5e9;color:#fff;border:none;border-radius:999px;padding:4px 10px;font:700 11px system-ui;cursor:pointer;";
 const missionText = document.createElement("span");
-missionText.textContent = "İstediğin koya yelken aç";
+missionText.textContent = "Hedef: Bedri Rahmi Koyu";
+const distanceBadge = document.createElement("span");
+distanceBadge.style.cssText =
+  "background:rgba(56,189,248,0.2);color:#7dd3fc;padding:3px 8px;border-radius:999px;font:700 11px system-ui;";
+distanceBadge.textContent = "0.00 NM";
+const hullBadge = document.createElement("span");
+hullBadge.style.cssText =
+  "background:rgba(74,222,128,0.2);color:#4ade80;padding:3px 8px;border-radius:999px;font:700 11px system-ui;";
+hullBadge.textContent = "Gövde: %100";
 modeBar.appendChild(modeBtn);
 modeBar.appendChild(missionText);
+modeBar.appendChild(distanceBadge);
+modeBar.appendChild(hullBadge);
 document.body.appendChild(modeBar);
 
-// --- Kaloma (Önerilen Zincir) Göstergesi ---
+// --- Baş Pervane (Bow Thruster) Manevra Butonları ---
+const thrusterBar = document.createElement("div");
+thrusterBar.style.cssText =
+  "position:fixed;bottom:38px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;";
+const thrusterLeftBtn = document.createElement("button");
+thrusterLeftBtn.textContent = "◀ İskele İtiş (Q)";
+thrusterLeftBtn.style.cssText =
+  "background:rgba(14,165,233,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:7px 14px;font:700 11px system-ui;cursor:pointer;backdrop-filter:blur(6px);user-select:none;";
+const thrusterRightBtn = document.createElement("button");
+thrusterRightBtn.textContent = "Sancak İtiş (E) ▶";
+thrusterRightBtn.style.cssText =
+  "background:rgba(14,165,233,0.85);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:7px 14px;font:700 11px system-ui;cursor:pointer;backdrop-filter:blur(6px);user-select:none;";
+thrusterBar.appendChild(thrusterLeftBtn);
+thrusterBar.appendChild(thrusterRightBtn);
+document.body.appendChild(thrusterBar);
+
+let thrusterInput = 0;
+const bindThruster = (btn: HTMLButtonElement, val: number) => {
+  btn.addEventListener("pointerdown", () => {
+    thrusterInput = val;
+  });
+  btn.addEventListener("pointerup", () => {
+    thrusterInput = 0;
+  });
+  btn.addEventListener("pointerleave", () => {
+    thrusterInput = 0;
+  });
+  btn.addEventListener("pointercancel", () => {
+    thrusterInput = 0;
+  });
+};
+bindThruster(thrusterLeftBtn, -1);
+bindThruster(thrusterRightBtn, 1);
+
+// --- Kaloma & Denizcilik Kuralları Bandı ---
 const kalomaHint = document.createElement("div");
 kalomaHint.style.cssText = "margin-top:6px;font:600 11px system-ui;color:#38bdf8;text-align:center;";
 anchorPanel.appendChild(kalomaHint);
+
+const rulesBadge = document.createElement("div");
+rulesBadge.style.cssText =
+  "position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:18;background:rgba(8,22,38,0.74);backdrop-filter:blur(8px);padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.15);color:#cbd5e1;font:600 10px system-ui;pointer-events:none;";
+rulesBadge.textContent = "Marina Sınırı: 5 KT | Sığ Su: < 5m | Kaloma: 3x/5x | Sarı Alan: Kıçtan Kara";
+document.body.appendChild(rulesBadge);
 
 // --- Babylon.js Motor & Sahne ---
 const engine = new Engine(canvas, true, {
@@ -82,12 +132,12 @@ scene.ambientColor = new Color3(0.3, 0.4, 0.5);
 
 // --- Işıklandırma ---
 const hemiLight = new HemisphericLight("hemi", new Vector3(0, 1, 0), scene);
-hemiLight.intensity = 1.1;
+hemiLight.intensity = 1.15;
 hemiLight.diffuse = new Color3(0.98, 0.99, 1.0);
 hemiLight.groundColor = new Color3(0.18, 0.44, 0.6);
 
 const sunLight = new DirectionalLight("sun", new Vector3(-0.55, -0.78, 0.48), scene);
-sunLight.intensity = 2.1;
+sunLight.intensity = 2.15;
 sunLight.diffuse = new Color3(1.0, 0.96, 0.9);
 sunLight.position = new Vector3(140, 200, -110);
 
@@ -103,7 +153,7 @@ function createSkyTexture(): DynamicTexture {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
   for (let i = 0; i < 20; i++) {
     ctx.beginPath();
     ctx.ellipse(
@@ -221,6 +271,21 @@ const oceanPositions = ocean.getVerticesData(VertexBuffer.PositionKind)!;
 let windAngle = Math.PI * 0.25;
 let windKnots = 6;
 let currentDepth = 12;
+let hullIntegrity = 100;
+
+function updateHullUI() {
+  hullBadge.textContent = `Gövde: %${Math.max(0, Math.round(hullIntegrity))}`;
+  if (hullIntegrity > 65) {
+    hullBadge.style.color = "#4ade80";
+    hullBadge.style.background = "rgba(74,222,128,0.2)";
+  } else if (hullIntegrity > 35) {
+    hullBadge.style.color = "#fbbf24";
+    hullBadge.style.background = "rgba(251,191,36,0.2)";
+  } else {
+    hullBadge.style.color = "#f87171";
+    hullBadge.style.background = "rgba(248,113,113,0.2)";
+  }
+}
 
 function getWaveHeight(x: number, z: number, t: number): number {
   const amp = 0.52 + windKnots * 0.032;
@@ -256,33 +321,56 @@ const bays: BayPoint[] = [
   { name: "Ölüdeniz", x: 280, z: -110, kind: "bay" },
 ];
 
+// Kıçtan Kara / Bağlama Alanı (Göcek Marina önü)
+const dockingZone = { x: 16, z: -5, w: 12, d: 18 };
+let sternToAwarded = false;
+
+type GameMode = "free" | "guest" | "career";
+let gameMode: GameMode = "free";
 let selectedTarget: BayPoint | null = bays[1];
-let guestMode = false;
 let missionStage: "pickup" | "dropoff" = "pickup";
-let missionScore = 0;
+let careerXP = 0;
+
+function getCareerRank(xp: number): string {
+  if (xp < 100) return "Acemi Denizci";
+  if (xp < 300) return "İkinci Kaptan";
+  if (xp < 600) return "Baş Kaptan";
+  return "Uzak Yol Kaptanı";
+}
 
 function pickNextMission() {
-  const target = bays[Math.floor(Math.random() * bays.length)];
-  selectedTarget = target;
-  if (missionStage === "pickup") {
-    missionText.textContent = `Misafir al: ${target.name} (${missionScore} puan)`;
-  } else {
-    missionText.textContent = `Misafir bırak: ${target.name} (${missionScore} puan)`;
+  const candidates = bays.filter((b) => b.name !== selectedTarget?.name);
+  selectedTarget = candidates[Math.floor(Math.random() * candidates.length)];
+  if (gameMode === "guest") {
+    missionText.textContent =
+      missionStage === "pickup"
+        ? `Misafir Al: ${selectedTarget.name}`
+        : `Misafir Bırak: ${selectedTarget.name}`;
+  } else if (gameMode === "career") {
+    missionText.textContent = `[${getCareerRank(careerXP)} • ${careerXP} XP] → ${selectedTarget.name}`;
   }
 }
 
 modeBtn.addEventListener("click", () => {
-  guestMode = !guestMode;
-  if (guestMode) {
+  if (gameMode === "free") {
+    gameMode = "guest";
     modeBtn.textContent = "👥 Mod: Misafir";
     modeBtn.style.background = "#10b981";
     missionStage = "pickup";
     pickNextMission();
-    showAlert("Misafir Alma Modu başladı!");
+    showAlert("Misafir Alma Modu başladı! Rotaya ilerle.");
+  } else if (gameMode === "guest") {
+    gameMode = "career";
+    modeBtn.textContent = "🎖️ Mod: Kariyer";
+    modeBtn.style.background = "#8b5cf6";
+    missionStage = "pickup";
+    pickNextMission();
+    showAlert("Kariyer Modu! Kurallara uy, güvenli yanaş ve XP kazan.");
   } else {
+    gameMode = "free";
     modeBtn.textContent = "🧭 Mod: Serbest";
     modeBtn.style.background = "#0ea5e9";
-    missionText.textContent = "İstediğin koya yelken aç";
+    missionText.textContent = `Hedef: ${selectedTarget?.name ?? "Seçilmedi"}`;
     showAlert("Serbest Mod aktif.");
   }
 });
@@ -417,6 +505,15 @@ function buildGocekFethiye() {
   dockFinger2.position = new Vector3(22, 0.8, -14);
   dockFinger2.material = woodMat;
 
+  // Sarı Kıçtan Kara / Manevra Bağlama Alanı
+  const slip = MeshBuilder.CreateGround("dockingSlip", { width: dockingZone.w, height: dockingZone.d }, scene);
+  slip.position = new Vector3(dockingZone.x, 0.08, dockingZone.z);
+  const slipMat = new StandardMaterial("slipMat", scene);
+  slipMat.diffuseColor = new Color3(0.98, 0.8, 0.14);
+  slipMat.emissiveColor = new Color3(0.65, 0.5, 0.05);
+  slipMat.alpha = 0.34;
+  slip.material = slipMat;
+
   const office = MeshBuilder.CreateBox("marinaOffice", { width: 12, height: 6.5, depth: 10 }, scene);
   office.position = new Vector3(44, 3.4, -12);
   office.material = wallMat;
@@ -437,127 +534,157 @@ function buildGocekFethiye() {
 }
 buildGocekFethiye();
 
-// --- Keskin & Şık Hatlı Lüks Motoryat (PBR) ---
+// --- Yat Modeli ---
 const yachtRoot = new TransformNode("yachtRoot", scene);
 yachtRoot.position = new Vector3(0, 0, -25);
 
 const hullMat = new PBRMaterial("hullMat", scene);
 hullMat.albedoColor = new Color3(0.97, 0.98, 1.0);
 hullMat.metallic = 0.08;
-hullMat.roughness = 0.16;
+hullMat.roughness = 0.14;
 
 const stripeMat = new PBRMaterial("stripeMat", scene);
-stripeMat.albedoColor = new Color3(0.04, 0.19, 0.44);
-stripeMat.metallic = 0.25;
-stripeMat.roughness = 0.2;
+stripeMat.albedoColor = new Color3(0.03, 0.16, 0.38);
+stripeMat.metallic = 0.3;
+stripeMat.roughness = 0.18;
 
 const teakMat = new PBRMaterial("teakMat", scene);
 teakMat.albedoTexture = createTeakTexture();
-teakMat.roughness = 0.54;
+teakMat.roughness = 0.52;
 
 const chromeMat = new PBRMaterial("chromeMat", scene);
-chromeMat.albedoColor = new Color3(0.9, 0.92, 0.96);
+chromeMat.albedoColor = new Color3(0.92, 0.94, 0.97);
 chromeMat.metallic = 0.95;
-chromeMat.roughness = 0.1;
+chromeMat.roughness = 0.08;
 
 const glassMat = new PBRMaterial("glassMat", scene);
-glassMat.albedoColor = new Color3(0.05, 0.18, 0.28);
-glassMat.metallic = 0.4;
-glassMat.roughness = 0.06;
-glassMat.alpha = 0.85;
+glassMat.albedoColor = new Color3(0.04, 0.15, 0.25);
+glassMat.metallic = 0.45;
+glassMat.roughness = 0.05;
+glassMat.alpha = 0.88;
 
 const cushionMat = new PBRMaterial("cushionMat", scene);
-cushionMat.albedoColor = new Color3(0.94, 0.91, 0.85);
+cushionMat.albedoColor = new Color3(0.95, 0.92, 0.86);
 cushionMat.roughness = 0.84;
 
-// Yüzme platformu
-const platform = MeshBuilder.CreateBox("platform", { width: 3.9, height: 0.26, depth: 1.9 }, scene);
-platform.position = new Vector3(0, 0.18, -5.2);
+const platform = MeshBuilder.CreateBox("platform", { width: 3.7, height: 0.22, depth: 2.0 }, scene);
+platform.position = new Vector3(0, 0.18, -5.8);
 platform.material = teakMat;
 platform.parent = yachtRoot;
 
-// Ana gövde
-const hull = MeshBuilder.CreateBox("hull", { width: 3.9, height: 1.45, depth: 9.2 }, scene);
-hull.position = new Vector3(0, 0.55, 0);
-hull.material = hullMat;
-hull.parent = yachtRoot;
+const hullAft = MeshBuilder.CreateCylinder(
+  "hullAft",
+  { diameterTop: 4.1, diameterBottom: 3.6, height: 1.45, tessellation: 12 },
+  scene
+);
+hullAft.scaling = new Vector3(1, 1, 2.1);
+hullAft.position = new Vector3(0, 0.58, -1.5);
+hullAft.material = hullMat;
+hullAft.parent = yachtRoot;
 
-// Lacivert gövde şeridi
-const hullStripe = MeshBuilder.CreateBox("hullStripe", { width: 3.98, height: 0.24, depth: 9.1 }, scene);
-hullStripe.position = new Vector3(0, 0.86, 0);
-hullStripe.material = stripeMat;
-hullStripe.parent = yachtRoot;
+const hullMid = MeshBuilder.CreateCylinder(
+  "hullMid",
+  { diameterTop: 3.8, diameterBottom: 3.2, height: 1.45, tessellation: 12 },
+  scene
+);
+hullMid.scaling = new Vector3(1, 1, 1.8);
+hullMid.position = new Vector3(0, 0.62, 1.8);
+hullMid.material = hullMat;
+hullMid.parent = yachtRoot;
 
-// Sivri burun (pruva)
 const bow = MeshBuilder.CreateCylinder(
   "bow",
-  { diameterTop: 0.25, diameterBottom: 3.9, height: 4.2, tessellation: 6 },
+  { diameterTop: 0.22, diameterBottom: 3.6, height: 4.6, tessellation: 8 },
   scene
 );
 bow.rotation.x = Math.PI / 2;
-bow.scaling.y = 0.37;
-bow.position = new Vector3(0, 0.56, 6.6);
+bow.scaling.y = 0.38;
+bow.position = new Vector3(0, 0.68, 5.8);
 bow.material = hullMat;
 bow.parent = yachtRoot;
 
-// Ön güverte tik kaplama
-const foreDeck = MeshBuilder.CreateBox("foreDeck", { width: 3.2, height: 0.12, depth: 3.8 }, scene);
-foreDeck.position = new Vector3(0, 1.3, 3.6);
-foreDeck.material = teakMat;
-foreDeck.parent = yachtRoot;
+const stripe = MeshBuilder.CreateCylinder(
+  "stripe",
+  { diameterTop: 4.16, diameterBottom: 4.05, height: 0.24, tessellation: 12 },
+  scene
+);
+stripe.scaling = new Vector3(1, 1, 2.05);
+stripe.position = new Vector3(0, 0.92, -1.3);
+stripe.material = stripeMat;
+stripe.parent = yachtRoot;
 
-// Ön güneşlenme minderleri
-const sunPad = MeshBuilder.CreateBox("sunPad", { width: 2.2, height: 0.22, depth: 2.4 }, scene);
-sunPad.position = new Vector3(0, 1.4, 3.8);
+const deckMain = MeshBuilder.CreateCylinder(
+  "deckMain",
+  { diameter: 3.8, height: 0.14, tessellation: 12 },
+  scene
+);
+deckMain.scaling = new Vector3(1, 1, 2.75);
+deckMain.position = new Vector3(0, 1.32, 0.2);
+deckMain.material = teakMat;
+deckMain.parent = yachtRoot;
+
+const sunPad = MeshBuilder.CreateBox("sunPad", { width: 2.1, height: 0.2, depth: 2.4 }, scene);
+sunPad.position = new Vector3(0, 1.44, 3.3);
 sunPad.material = cushionMat;
 sunPad.parent = yachtRoot;
 
-// Alt salon kamara
-const cabin = MeshBuilder.CreateBox("cabin", { width: 3.05, height: 1.35, depth: 5.1 }, scene);
-cabin.position = new Vector3(0, 1.85, -0.5);
+const cabin = MeshBuilder.CreateCylinder(
+  "cabin",
+  { diameterTop: 2.85, diameterBottom: 3.25, height: 1.28, tessellation: 12 },
+  scene
+);
+cabin.scaling = new Vector3(1, 1, 1.85);
+cabin.position = new Vector3(0, 1.92, -0.8);
 cabin.material = hullMat;
 cabin.parent = yachtRoot;
 
-// Yan salon camları
-const sideWin = MeshBuilder.CreateBox("sideWin", { width: 3.12, height: 0.58, depth: 3.5 }, scene);
-sideWin.position = new Vector3(0, 1.98, -0.45);
-sideWin.material = glassMat;
-sideWin.parent = yachtRoot;
+const cabinGlass = MeshBuilder.CreateCylinder(
+  "cabinGlass",
+  { diameterTop: 2.95, diameterBottom: 3.18, height: 0.54, tessellation: 12 },
+  scene
+);
+cabinGlass.scaling = new Vector3(1, 1, 1.72);
+cabinGlass.position = new Vector3(0, 1.98, -0.55);
+cabinGlass.material = glassMat;
+cabinGlass.parent = yachtRoot;
 
-// Eğimli ön cam
-const windshield = MeshBuilder.CreateBox("windshield", { width: 2.8, height: 0.8, depth: 1.1 }, scene);
-windshield.position = new Vector3(0, 1.98, 2.22);
-windshield.rotation.x = -0.45;
-windshield.material = glassMat;
-windshield.parent = yachtRoot;
+const flyFloor = MeshBuilder.CreateCylinder(
+  "flyFloor",
+  { diameter: 2.7, height: 0.16, tessellation: 12 },
+  scene
+);
+flyFloor.scaling = new Vector3(1, 1, 1.65);
+flyFloor.position = new Vector3(0, 2.58, -1.05);
+flyFloor.material = hullMat;
+flyFloor.parent = yachtRoot;
 
-// Flybridge tavan & radar kemeri
-const flybridge = MeshBuilder.CreateBox("flybridge", { width: 2.65, height: 0.2, depth: 3.9 }, scene);
-flybridge.position = new Vector3(0, 2.62, -1.0);
-flybridge.material = hullMat;
-flybridge.parent = yachtRoot;
+const helm = MeshBuilder.CreateBox("helm", { width: 1.4, height: 0.45, depth: 0.9 }, scene);
+helm.position = new Vector3(0, 2.85, -0.2);
+helm.material = stripeMat;
+helm.parent = yachtRoot;
 
-const arch = MeshBuilder.CreateBox("arch", { width: 2.68, height: 0.9, depth: 0.55 }, scene);
-arch.position = new Vector3(0, 3.08, -2.2);
-arch.material = stripeMat;
+const arch = MeshBuilder.CreateTorus("arch", { diameter: 2.25, thickness: 0.28, tessellation: 18 }, scene);
+arch.scaling = new Vector3(1.05, 0.8, 0.7);
+arch.rotation.x = 0.25;
+arch.position = new Vector3(0, 2.98, -2.15);
+arch.material = hullMat;
 arch.parent = yachtRoot;
 
-// Paslanmaz korkuluklar
-const railL = MeshBuilder.CreateCylinder("railL", { diameter: 0.08, height: 5.6, tessellation: 6 }, scene);
+const railL = MeshBuilder.CreateCylinder("railL", { diameter: 0.06, height: 5.2, tessellation: 6 }, scene);
 railL.rotation.x = Math.PI / 2;
-railL.position = new Vector3(-1.75, 1.65, 2.8);
+railL.position = new Vector3(-1.55, 1.65, 2.6);
 railL.material = chromeMat;
 railL.parent = yachtRoot;
 
-const railR = MeshBuilder.CreateCylinder("railR", { diameter: 0.08, height: 5.6, tessellation: 6 }, scene);
+const railR = MeshBuilder.CreateCylinder("railR", { diameter: 0.06, height: 5.2, tessellation: 6 }, scene);
 railR.rotation.x = Math.PI / 2;
-railR.position = new Vector3(1.75, 1.65, 2.8);
+railR.position = new Vector3(1.55, 1.65, 2.6);
 railR.material = chromeMat;
 railR.parent = yachtRoot;
 
-const navLight = new PointLight("navLight", new Vector3(0, 3.6, -2.2), scene);
+const navLight = new PointLight("navLight", new Vector3(0, 3.6, -2.1), scene);
 navLight.intensity = 0;
-navLight.range = 30;
+navLight.range = 32;
 navLight.diffuse = new Color3(1, 0.92, 0.72);
 navLight.parent = yachtRoot;
 
@@ -573,7 +700,7 @@ function spawnWake(x: number, z: number, headingRad: number, spd: number) {
   const size = 1.45 + Math.min(Math.abs(spd) * 0.14, 2.0);
   const foam = MeshBuilder.CreateDisc("wake", { radius: size, tessellation: 10 }, scene);
   foam.rotation.x = Math.PI / 2;
-  foam.position = new Vector3(x - Math.sin(headingRad) * 5.8, 0.12, z - Math.cos(headingRad) * 5.8);
+  foam.position = new Vector3(x - Math.sin(headingRad) * 6.2, 0.12, z - Math.cos(headingRad) * 6.2);
   foam.material = wakeMat;
   wakePool.push({ mesh: foam, age: 0, maxAge: 1.9 });
 }
@@ -608,8 +735,8 @@ timeBtn.addEventListener("click", () => {
   if (timeMode === 0) {
     timeBtn.textContent = "☀️ GÜNDÜZ";
     scene.fogColor = new Color3(0.68, 0.85, 0.96);
-    hemiLight.intensity = 1.1;
-    sunLight.intensity = 2.1;
+    hemiLight.intensity = 1.15;
+    sunLight.intensity = 2.15;
     sunLight.diffuse = new Color3(1.0, 0.96, 0.9);
     oceanMat.albedoColor = new Color3(0.04, 0.5, 0.68);
     skyMat.emissiveColor = new Color3(1, 1, 1);
@@ -727,6 +854,9 @@ fullMapCanvas.addEventListener("click", (e) => {
   }
   if (closest) {
     selectedTarget = closest;
+    if (gameMode === "free") {
+      missionText.textContent = `Hedef: ${closest.name}`;
+    }
     showAlert(`Rota: ${closest.name}`);
     drawFullMap();
   }
@@ -736,7 +866,7 @@ function drawMinimap() {
   const w = minimapCanvas.width;
   const h = minimapCanvas.height;
   minimapCtx.clearRect(0, 0, w, h);
-  minimapCtx.fillStyle = "rgba(8, 42, 70, 0.9)";
+  minimapCtx.fillStyle = "rgba(8, 42, 70, 0.92)";
   minimapCtx.fillRect(0, 0, w, h);
 
   minimapCtx.fillStyle = "#528a58";
@@ -784,7 +914,7 @@ let alertTimer = 0;
 function showAlert(msg: string) {
   alertBox.textContent = msg;
   alertBox.classList.remove("hidden");
-  alertTimer = 2.0;
+  alertTimer = 2.4;
 }
 
 function getRecommendedChain(): number {
@@ -795,10 +925,10 @@ function getRecommendedChain(): number {
 function updateKalomaUI() {
   const rec = getRecommendedChain();
   if (chainLength >= rec) {
-    kalomaHint.textContent = `✅ Güvenli Demir (Önerilen: ${rec}m | ${windKnots >= 10 ? "5x Rüzgârlı" : "3x Sakin"})`;
+    kalomaHint.textContent = `✅ Güvenli Demir (Derinlik ${currentDepth.toFixed(1)}m → Önerilen ${rec}m)`;
     kalomaHint.style.color = "#4ade80";
   } else {
-    kalomaHint.textContent = `⚠️ Zincir Kısa! Önerilen: ${rec}m (${windKnots >= 10 ? "5x Rüzgârlı" : "3x Sakin"})`;
+    kalomaHint.textContent = `⚠️ Tarama Riski! Derinlik ${currentDepth.toFixed(1)}m için en az ${rec}m zincir ver`;
     kalomaHint.style.color = "#fbbf24";
   }
 }
@@ -821,18 +951,22 @@ anchorBtn.addEventListener("click", () => {
     updateKalomaUI();
 
     const rec = getRecommendedChain();
-    showAlert(`Demir atıldı! Önerilen kaloma: ${rec}m`);
+    if (chainLength >= rec) {
+      showAlert(`Güvenli demir! (${currentDepth.toFixed(1)}m derinlik / ${chainLength}m zincir)`);
+    } else {
+      showAlert(`Uyarı: Zincir kısa! Önerilen kaloma: ${rec}m`);
+    }
 
-    // Misafir Alma Modu kontrolü
-    if (guestMode && selectedTarget) {
+    if ((gameMode === "guest" || gameMode === "career") && selectedTarget) {
       const dist = Math.hypot(yachtRoot.position.x - selectedTarget.x, yachtRoot.position.z - selectedTarget.z);
-      if (dist < 42 && chainLength >= rec) {
-        missionScore += 100;
+      if (dist < 46 && chainLength >= rec) {
+        const reward = gameMode === "career" ? 100 : 50;
+        careerXP += reward;
         missionStage = missionStage === "pickup" ? "dropoff" : "pickup";
-        showAlert(`Harika! +100 puan (${selectedTarget.name})`);
+        showAlert(`Görev Tamam! +${reward} XP (${selectedTarget.name})`);
         pickNextMission();
-      } else if (dist < 42 && chainLength < rec) {
-        showAlert(`Zinciri en az ${rec}m yap!`);
+      } else if (dist < 46 && chainLength < rec) {
+        showAlert(`Önce zinciri en az ${rec}m yap!`);
       }
     }
   } else {
@@ -907,10 +1041,12 @@ function getDirectionLabel(deg: number): string {
 
 // --- Ana Döngü ---
 let elapsed = 0;
+let warningCooldown = 0;
 
 scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
   elapsed += dt;
+  if (warningCooldown > 0) warningCooldown -= dt;
 
   waterTex.uOffset += dt * 0.014;
   waterTex.vOffset += dt * 0.009;
@@ -928,15 +1064,26 @@ scene.onBeforeRenderObservable.add(() => {
   if (keys["KeyA"] || keys["ArrowLeft"]) keySteer -= 1;
   if (keys["KeyD"] || keys["ArrowRight"]) keySteer += 1;
 
+  let keyThruster = 0;
+  if (keys["KeyQ"]) keyThruster -= 1;
+  if (keys["KeyE"]) keyThruster += 1;
+
   const activeThrottle = keyThrottle !== 0 ? keyThrottle : throttleInput;
   const activeSteer = keySteer !== 0 ? keySteer : steerInput;
+  const activeThruster = keyThruster !== 0 ? keyThruster : thrusterInput;
   const windPush = (windKnots / 30) * 0.4;
 
   if (anchored) {
     speed *= Math.max(0, 1 - 2.5 * dt);
-    const maxDrift = (chainLength / 60) * 2.2;
-    yachtRoot.position.x = anchorPos.x + Math.sin(elapsed * 0.55) * maxDrift;
-    yachtRoot.position.z = anchorPos.z + Math.cos(elapsed * 0.42) * maxDrift;
+    const rec = getRecommendedChain();
+    if (chainLength < rec) {
+      yachtRoot.position.x += Math.sin(windAngle) * windPush * 0.45 * dt;
+      yachtRoot.position.z += Math.cos(windAngle) * windPush * 0.45 * dt;
+    } else {
+      const maxDrift = (chainLength / 60) * 2.0;
+      yachtRoot.position.x = anchorPos.x + Math.sin(elapsed * 0.55) * maxDrift;
+      yachtRoot.position.z = anchorPos.z + Math.cos(elapsed * 0.42) * maxDrift;
+    }
     updateKalomaUI();
   } else {
     if (activeThrottle > 0) {
@@ -953,7 +1100,10 @@ scene.onBeforeRenderObservable.add(() => {
     const speedFactor = Math.min(Math.abs(speed) / 4.8, 1);
     const reverseFlip = speed >= 0 ? 1 : -1;
     const highSpeedDamp = 1 - Math.min(Math.abs(speed) / 28, 0.35);
+
+    // Normal dümen + Baş Pervane (yerinde dönüş)
     heading += activeSteer * (1.05 * speedFactor * reverseFlip * highSpeedDamp) * dt;
+    heading += activeThruster * 0.85 * dt;
 
     const prevX = yachtRoot.position.x;
     const prevZ = yachtRoot.position.z;
@@ -962,10 +1112,17 @@ scene.onBeforeRenderObservable.add(() => {
 
     for (const c of colliders) {
       if (Math.hypot(yachtRoot.position.x - c.x, yachtRoot.position.z - c.z) < c.r + yachtRadius) {
+        const impact = Math.abs(speed);
         yachtRoot.position.x = prevX;
         yachtRoot.position.z = prevZ;
         speed *= -0.35;
-        showAlert("Karaya / iskeleye temas!");
+        if (impact > 1.2) {
+          hullIntegrity = Math.max(0, hullIntegrity - Math.min(25, impact * 2.2));
+          updateHullUI();
+          showAlert(`🚨 ÇARPMA! Gövde hasarı: -%${Math.round(Math.min(25, impact * 2.2))}`);
+        } else {
+          showAlert("İskeleye / kayaya hafif temas.");
+        }
         break;
       }
     }
@@ -1025,18 +1182,64 @@ scene.onBeforeRenderObservable.add(() => {
   currentDepth = Math.max(2.2, Math.min(48, minEdgeDist * 0.48 + 3.2));
   depthEl.innerHTML = `${currentDepth.toFixed(1)} <small>m</small>`;
 
-  let nearestBay = "GÖCEK KÖRFEZİ";
+  const knots = Math.abs(speed) * 1.1;
+
+  // Sığ Su / Karaya Oturma Uyarısı
+  if (currentDepth < 3.0 && warningCooldown <= 0 && !anchored) {
+    showAlert(`🚨 KARAYA OTURMA RİSKİ (${currentDepth.toFixed(1)}m)! Hemen geri çık!`);
+    warningCooldown = 3.0;
+  } else if (currentDepth < 5.0 && warningCooldown <= 0 && !anchored) {
+    showAlert(`⚠️ SIĞ SU UYARISI (${currentDepth.toFixed(1)}m)!`);
+    warningCooldown = 3.5;
+  }
+
+  // Kıçtan Kara Bağlama Alanı Kontrolü
+  const inDockZone =
+    Math.abs(yachtRoot.position.x - dockingZone.x) < dockingZone.w / 2 &&
+    Math.abs(yachtRoot.position.z - dockingZone.z) < dockingZone.d / 2;
+
+  if (inDockZone) {
+    if (knots > 4.0 && warningCooldown <= 0) {
+      showAlert("⚠️ Bağlama alanına çok hızlı giriyorsun! (< 4 KT)");
+      warningCooldown = 2.8;
+    } else if (knots < 0.8 && !sternToAwarded) {
+      sternToAwarded = true;
+      careerXP += 150;
+      showAlert("✅ Kıçtan Kara / Bağlama Başarılı! (+150 XP)");
+      if (gameMode === "career") {
+        missionText.textContent = `[${getCareerRank(careerXP)} • ${careerXP} XP]`;
+      }
+    }
+  } else {
+    sternToAwarded = false;
+  }
+
+  let nearestBay: BayPoint = bays[0];
   let bestBayDist = 9999;
   for (const b of bays) {
     const d = Math.hypot(yachtRoot.position.x - b.x, yachtRoot.position.z - b.z);
     if (d < bestBayDist) {
       bestBayDist = d;
-      nearestBay = b.name.toUpperCase();
+      nearestBay = b;
     }
   }
-  zoneLabelEl.textContent = nearestBay;
+  zoneLabelEl.textContent = nearestBay.name.toUpperCase();
 
-  speedEl.innerHTML = `${(Math.abs(speed) * 1.1).toFixed(1)} <small>KT</small>`;
+  if (nearestBay.kind === "marina" && bestBayDist < 65 && knots > 5.0 && warningCooldown <= 0) {
+    showAlert(`⚠️ MARİNA HIZ SINIRI (5 KT)! Şu an: ${knots.toFixed(1)} KT`);
+    warningCooldown = 3.5;
+  }
+
+  // Küçük Ekranda Hedefe Kalan Deniz Mili (NM)
+  if (selectedTarget) {
+    const distMeters = Math.hypot(yachtRoot.position.x - selectedTarget.x, yachtRoot.position.z - selectedTarget.z);
+    const distNM = distMeters / 185.2;
+    distanceBadge.textContent = `${distNM.toFixed(2)} NM`;
+  } else {
+    distanceBadge.textContent = "—";
+  }
+
+  speedEl.innerHTML = `${knots.toFixed(1)} <small>KT</small>`;
   if (anchored) {
     gearEl.textContent = "P";
     gearEl.className = "value gear-n";
