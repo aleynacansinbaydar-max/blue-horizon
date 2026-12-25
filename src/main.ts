@@ -50,6 +50,7 @@ let hullIntegrity = 100;
 
 let joystickX = 0;
 let joystickY = 0;
+let bowThruster = 0;
 
 let targetPosition: L.LatLng | null = null;
 let map: L.Map | null = null;
@@ -319,7 +320,8 @@ radar.position.set(0, 5.15, -0.6);
 radar.material = darkMaterial;
 radar.parent = yacht;
 
-yacht.position.set(18, 0, -15);
+// Yat marinadan açıkta başlar.
+yacht.position.set(18, 0, -65);
 
 // --------------------------------------------------
 // CAMERA
@@ -336,7 +338,6 @@ camera.maxZ = 3000;
 camera.fov = 0.85;
 
 camera.attachControl(canvas, true);
-
 camera.inputs.clear();
 
 function updateCamera(): void {
@@ -467,6 +468,65 @@ createIsland(390, 250, 65);
 createIsland(-310, -70, 55);
 
 // --------------------------------------------------
+// MARINA DOCK AND PASSENGERS
+// --------------------------------------------------
+
+const marinaX = 18;
+const marinaZ = -15;
+
+const dock = MeshBuilder.CreateBox(
+  "marina-dock",
+  { width: 13, height: 0.7, depth: 32 },
+  scene
+);
+
+dock.position.set(marinaX, 0, marinaZ);
+dock.material = deckMaterial;
+
+const passengerMaterial = material(
+  "passenger-clothes",
+  new Color3(0.9, 0.48, 0.15)
+);
+
+const skinMaterial = material(
+  "passenger-skin",
+  new Color3(0.75, 0.52, 0.36)
+);
+
+const passengers: Mesh[] = [];
+
+function createPassenger(x: number, z: number): Mesh {
+  const person = new Mesh("passenger-root", scene);
+  person.position.set(x, 0, z);
+
+  const body = MeshBuilder.CreateCylinder(
+    "passenger-body",
+    { height: 1.25, diameter: 0.42 },
+    scene
+  );
+
+  body.position.y = 0.75;
+  body.material = passengerMaterial;
+  body.parent = person;
+
+  const head = MeshBuilder.CreateSphere(
+    "passenger-head",
+    { diameter: 0.42 },
+    scene
+  );
+
+  head.position.y = 1.55;
+  head.material = skinMaterial;
+  head.parent = person;
+
+  return person;
+}
+
+passengers.push(createPassenger(14, -28));
+passengers.push(createPassenger(18, -28));
+passengers.push(createPassenger(22, -28));
+
+// --------------------------------------------------
 // WORLD LABELS
 // --------------------------------------------------
 
@@ -554,20 +614,28 @@ function updateMovement(delta: number): void {
 
   if (anchored) {
     speed *= 0.94;
-    if (Math.abs(speed) < 0.02) speed = 0;
+
+    if (Math.abs(speed) < 0.02) {
+      speed = 0;
+    }
+
     return;
   }
 
   const desiredSpeed = throttle * 0.085;
-
   speed += (desiredSpeed - speed) * dt * 1.2;
 
-  const steeringEffect = Math.min(
-    1,
-    Math.abs(speed) / 2.5
-  );
+  const steeringEffect =
+    0.22 + Math.min(1, Math.abs(speed) / 2.5);
 
-  heading += rudder * steeringEffect * dt * 0.8;
+  const reverseDirection = speed < -0.1 ? -1 : 1;
+
+  heading +=
+    rudder *
+    steeringEffect *
+    reverseDirection *
+    dt *
+    0.8;
 
   const forward = new Vector3(
     Math.sin(heading),
@@ -575,22 +643,30 @@ function updateMovement(delta: number): void {
     Math.cos(heading)
   );
 
+  const sideways = new Vector3(
+    Math.cos(heading),
+    0,
+    -Math.sin(heading)
+  );
+
   yacht.position.addInPlace(
     forward.scale(speed * dt * 7)
   );
 
-  yacht.rotation.y = heading;
-
-  yacht.rotation.z = -rudder * Math.min(
-    0.12,
-    Math.abs(speed) * 0.012
+  yacht.position.addInPlace(
+    sideways.scale(bowThruster * dt * 3)
   );
 
-  yacht.rotation.x = Math.sin(performance.now() * 0.001) *
+  yacht.rotation.y = heading;
+
+  yacht.rotation.z =
+    -rudder * Math.min(0.12, Math.abs(speed) * 0.012);
+
+  yacht.rotation.x =
+    Math.sin(performance.now() * 0.001) *
     Math.min(0.035, Math.abs(speed) * 0.003);
 
   const knots = Math.abs(speed) * 1.9;
-
   speedElement.textContent = knots.toFixed(1);
 
   gearElement.textContent =
@@ -686,7 +762,6 @@ function updateZone(): void {
 
 throttleInput.addEventListener("input", () => {
   throttle = Number(throttleInput.value);
-
   throttleValue.textContent = `${Math.round(throttle)}%`;
 });
 
@@ -715,13 +790,28 @@ window.addEventListener("blur", () => {
   keys.clear();
   joystickX = 0;
   joystickY = 0;
+  bowThruster = 0;
 });
 
 function updateKeyboard(): void {
   rudder = joystickX;
+  bowThruster = 0;
 
-  if (keys.has("a") || keys.has("arrowleft")) rudder = -1;
-  if (keys.has("d") || keys.has("arrowright")) rudder = 1;
+  if (keys.has("a") || keys.has("arrowleft")) {
+    rudder = -1;
+  }
+
+  if (keys.has("d") || keys.has("arrowright")) {
+    rudder = 1;
+  }
+
+  if (keys.has("q")) {
+    bowThruster = -1;
+  }
+
+  if (keys.has("e")) {
+    bowThruster = 1;
+  }
 
   if (keys.has("w") || keys.has("arrowup")) {
     throttle = 65;
@@ -731,14 +821,6 @@ function updateKeyboard(): void {
   if (keys.has("s") || keys.has("arrowdown")) {
     throttle = -45;
     throttleInput.value = "-45";
-  }
-
-  if (keys.has("q")) {
-    rudder = -1;
-  }
-
-  if (keys.has("e")) {
-    rudder = 1;
   }
 
   if (
@@ -902,8 +984,8 @@ getElement("timeBtn").addEventListener("click", updateTimeMode);
 const originLat = 36.7535;
 const originLng = 28.9418;
 
-// Simulation coordinates are approximate and are not
-// real navigation coordinates.
+// Simülasyon koordinatları yaklaşık değerlerdir.
+// Gerçek navigasyon için kullanılmamalıdır.
 
 function worldToLatLng(x: number, z: number): L.LatLng {
   const metersPerDegreeLat = 111320;
@@ -1028,7 +1110,6 @@ function openMap(): void {
 }
 
 getElement("mapBtn").addEventListener("click", openMap);
-
 getElement("expandMapBtn").addEventListener("click", openMap);
 
 getElement("closeMap").addEventListener("click", () => {
@@ -1112,6 +1193,22 @@ function startMode(mode: GameMode): void {
   missionCompleted = false;
   guestPickedUp = false;
 
+  passengers.forEach((person) => {
+    person.setEnabled(true);
+  });
+
+  if (mode === "guest") {
+    yacht.position.set(18, 0, -65);
+    speed = 0;
+    throttle = 0;
+    rudder = 0;
+    anchored = false;
+    throttleInput.value = "0";
+    throttleValue.textContent = "0%";
+
+    targetPosition = L.latLng(36.7535, 28.9418);
+  }
+
   modeModal.classList.add("hidden");
 
   switch (mode) {
@@ -1121,7 +1218,6 @@ function startMode(mode: GameMode): void {
 
     case "guest":
       showAlert("Misafir transferi başladı. Göcek Marina'ya git.");
-      targetPosition = L.latLng(36.7535, 28.9418);
       break;
 
     case "training":
@@ -1151,35 +1247,59 @@ document.querySelectorAll<HTMLButtonElement>("[data-mode]")
 // --------------------------------------------------
 
 function checkMissions(): void {
-  if (gameMode === "guest" && !missionCompleted) {
-    const targetBay = bays[0];
-
-    const dx = yacht.position.x - targetBay.x;
-    const dz = yacht.position.z - targetBay.z;
-
-    const distance = Math.sqrt(dx * dx + dz * dz);
-
-    if (distance < 15 && Math.abs(speed) < 1.2) {
-      if (!guestPickedUp) {
-        guestPickedUp = true;
-        showAlert("Misafir alındı! Transfer rotasına devam et.");
-        targetPosition = L.latLng(36.7335, 28.9055);
-      } else {
-        missionCompleted = true;
-        showAlert("Transfer tamamlandı!");
-      }
-    }
+  if (gameMode !== "guest" || missionCompleted) {
+    return;
   }
 
-  if (gameMode === "training") {
-    if (Math.abs(speed) < 1.5 && !anchored) {
-      // Düşük hızda manevra çalışması yapılabilir.
+  const pickup = bays[0];
+  const destination = bays[1];
+
+  const pickupDistance = Math.hypot(
+    yacht.position.x - pickup.x,
+    yacht.position.z - pickup.z
+  );
+
+  const destinationDistance = Math.hypot(
+    yacht.position.x - destination.x,
+    yacht.position.z - destination.z
+  );
+
+  // Göcek Marina: yolcu alma
+  if (!guestPickedUp && pickupDistance < 22) {
+    if (Math.abs(speed) < 1.5) {
+      passengers.forEach((person) => {
+        person.setEnabled(false);
+      });
+
+      guestPickedUp = true;
+
+      showAlert(
+        "Yolcular yata bindi! Şimdi Bedri Rahmi Koyu'na git."
+      );
+
+      targetPosition = L.latLng(
+        destination.lat,
+        destination.lng
+      );
+
+      return;
     }
+
+    showAlert("Yolcu almak için hızını düşür!");
+    return;
   }
 
-  if (gameMode === "colreg") {
-    // Bu sürümde gerçek trafik simülasyonu henüz yok.
-    // COLREG senaryoları sonraki geliştirme aşamasında eklenecek.
+  // Bedri Rahmi Koyu: yolcu bırakma
+  if (guestPickedUp && destinationDistance < 22) {
+    if (Math.abs(speed) < 1.5) {
+      missionCompleted = true;
+
+      showAlert(
+        "Transfer tamamlandı! Yolcular güvenle indirildi."
+      );
+    } else {
+      showAlert("Yolcuları indirmek için hızını düşür!");
+    }
   }
 }
 
