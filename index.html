@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>BLUE HORIZON — Göcek & Fethiye</title>
+  </head>
+  <body>
+    <canvas id="renderCanvas"></canvas>
+
+    <!-- Üst HUD -->
+    <div id="hud">
+      <div class="hud-left">
+        <div class="hud-card">
+          <span class="label">HIZ</span>
+          <span id="speed-val" class="value">0.0 <small>KT</small></span>
+        </div>
+        <div class="hud-card">
+          <span class="label">VİTES</span>
+          <span id="gear-val" class="value gear-n">N</span>
+        </div>
+        <div class="hud-card">
+          <span class="label">DERİNLİK</span>
+          <span id="depth-val" class="value">12.4 <small>m</small></span>
+        </div>
+        <div class="hud-card">
+          <span class="label">RÜZGÂR</span>
+          <span id="wind-val" class="value">6 <small>KT KD</small></span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="hud-card compass-card">
+          <span id="zone-label" class="label">GÖCEK KÖRFEZİ</span>
+          <span id="compass-val" class="value">000° K</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-time" class="hud-btn">☀️ GÜNDÜZ</button>
+        <button id="btn-map" class="hud-btn">🗺️ HARİTA</button>
+        <button id="btn-anchor" class="hud-btn">⚓ DEMİR AT</button>
+        <button id="btn-camera" class="hud-btn">🎥 KAMERA</button>
+      </div>
+    </div>
+
+    <!-- Mini Harita -->
+    <canvas id="minimap" width="128" height="128" title="Haritayı açmak için dokun"></canvas>
+
+    <!-- Uyarı / Durum Mesajı -->
+    <div id="alert-box" class="hidden"></div>
+
+    <!-- Demir Zinciri Paneli (Sadece demirliyken görünür) -->
+    <div id="anchor-panel" class="hidden">
+      <span class="label">ZİNCİR UZUNLUĞU</span>
+      <input id="chain-slider" type="range" min="10" max="60" value="30" />
+      <span id="chain-val" class="value-sm">30m</span>
+    </div>
+
+    <!-- Tam Ekran Harita Modalı -->
+    <div id="map-modal" class="hidden">
+      <div class="map-card">
+        <div class="map-header">
+          <div>
+            <h3>GÖCEK & FETHİYE DENİZ HARİTASI</h3>
+            <p class="map-sub">Rota belirlemek için bir koya dokun</p>
+          </div>
+          <button id="btn-close-map" class="hud-btn">✕ KAPAT</button>
+        </div>
+        <canvas id="full-map" width="560" height="360"></canvas>
+        <div class="map-legend">
+          <span><i class="dot dot-yacht"></i> Yatın</span>
+          <span><i class="dot dot-bay"></i> Koy / Marina</span>
+          <span><i class="dot dot-target"></i> Seçili Rota</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sol: Dümen Joystick -->
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+      <div class="control-label">DÜMEN</div>
+    </div>
+
+    <!-- Sağ: Gaz Kolu -->
+    <div id="throttle-zone">
+      <div class="throttle-track">
+        <div class="throttle-center-line"></div>
+        <input
+          id="throttle-slider"
+          type="range"
+          min="-100"
+          max="100"
+          value="0"
+          step="1"
+          aria-label="Gaz Kontrolü"
+        />
+      </div>
+      <div class="control-label">GAZ (İLERİ / GERİ)</div>
+    </div>
+
+    <!-- Mobilde Dikey Ekran Uyarısı -->
+    <div id="rotate-overlay">
+      <div class="rotate-card">
+        <div class="rotate-icon">📱↻</div>
+        <h2>Yatay Ekrana Geçin</h2>
+        <p>BLUE HORIZON'u en rahat yatay ekranda kullanabilirsiniz.</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
