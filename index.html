@@ -42,10 +42,10 @@
       </div>
 
       <div class="top-actions">
-        <button id="timeBtn">☀️</button>
-        <button id="mapBtn">🗺️ HARİTA</button>
-        <button id="cameraBtn">📷</button>
-        <button id="anchorBtn">⚓ DEMİR</button>
+        <button id="timeBtn" type="button">☀️</button>
+        <button id="mapBtn" type="button">🗺️ HARİTA</button>
+        <button id="cameraBtn" type="button">📷</button>
+        <button id="anchorBtn" type="button">⚓ DEMİR</button>
       </div>
     </div>
 
@@ -63,9 +63,9 @@
     <div id="minimap-panel">
       <div class="panel-heading">
         <span>SEYRÜSEFER</span>
-        <button id="expandMapBtn">↗</button>
+        <button id="expandMapBtn" type="button">↗</button>
       </div>
-      <canvas id="minimap"></canvas>
+      <canvas id="minimap" width="170" height="115"></canvas>
       <div id="map-distance">Hedef seçilmedi</div>
     </div>
 
@@ -74,7 +74,7 @@
     <div id="anchorPanel" class="floating-panel hidden">
       <div class="panel-heading">
         <strong>⚓ DEMİR KONTROLÜ</strong>
-        <button id="closeAnchor">✕</button>
+        <button id="closeAnchor" type="button">✕</button>
       </div>
       <label for="chainSlider">Zincir uzunluğu</label>
       <input id="chainSlider" type="range" min="5" max="100" value="30" />
@@ -86,11 +86,11 @@
       <div class="modal-window map-window">
         <div class="panel-heading">
           <strong>🗺️ DENİZ HARİTASI</strong>
-          <button id="closeMap">✕</button>
+          <button id="closeMap" type="button">✕</button>
         </div>
         <div class="map-tools">
           <span>Haritadan hedef noktana dokun.</span>
-          <button id="clearTargetBtn">Hedefi temizle</button>
+          <button id="clearTargetBtn" type="button">Hedefi temizle</button>
         </div>
         <div id="full-map"></div>
         <div id="targetInfo">Henüz hedef seçilmedi.</div>
@@ -104,27 +104,27 @@
         <p>Rotanı seç ve kaptanlık becerilerini geliştir.</p>
 
         <div class="mode-grid">
-          <button class="mode-card" data-mode="free">
+          <button class="mode-card" type="button" data-mode="free">
             <span>🌊</span>
             <strong>Serbest Seyir</strong>
             <small>Koyları keşfet, özgürce seyret.</small>
           </button>
-          <button class="mode-card" data-mode="guest">
+          <button class="mode-card" type="button" data-mode="guest">
             <span>🛥️</span>
             <strong>Misafir Transferi</strong>
             <small>Misafirleri al ve hedefe ulaştır.</small>
           </button>
-          <button class="mode-card" data-mode="training">
+          <button class="mode-card" type="button" data-mode="training">
             <span>🎓</span>
             <strong>Manevra Eğitimi</strong>
             <small>Yanaşma, tornistan ve demir.</small>
           </button>
-          <button class="mode-card" data-mode="practice">
+          <button class="mode-card" type="button" data-mode="practice">
             <span>⚓</span>
             <strong>Manevra Pratiği</strong>
             <small>Kendi manevranı gerçekleştir.</small>
           </button>
-          <button class="mode-card" data-mode="colreg">
+          <button class="mode-card" type="button" data-mode="colreg">
             <span>🚢</span>
             <strong>COLREG Eğitimi</strong>
             <small>Denizde çatışmayı önleme kuralları.</small>
