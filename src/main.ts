@@ -99,7 +99,7 @@ function createSkyTexture(): DynamicTexture {
 
 function createWaterTexture(): DynamicTexture {
   const tex = new DynamicTexture("waterTex", { width: 256, height: 256 }, scene, true);
-  const ctx = tex.getContext();
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
   ctx.fillStyle = "#0b5c7d";
   ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 160; i++) {
@@ -122,7 +122,7 @@ function createWaterTexture(): DynamicTexture {
 
 function createTeakTexture(): DynamicTexture {
   const tex = new DynamicTexture("teakTex", { width: 256, height: 256 }, scene, true);
-  const ctx = tex.getContext();
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
   ctx.fillStyle = "#b07d4f";
   ctx.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 16) {
