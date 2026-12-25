@@ -48,6 +48,25 @@ const joystickBase = document.getElementById("joystick-base")!;
 const joystickKnob = document.getElementById("joystick-knob")!;
 const throttleSlider = document.getElementById("throttle-slider") as HTMLInputElement;
 
+// --- Üst Görev & Mod Çubuğu (HTML'e dokunmadan dinamik eklenir) ---
+const modeBar = document.createElement("div");
+modeBar.style.cssText =
+  "position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:8px;align-items:center;background:rgba(10,25,41,0.72);backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);color:#fff;font:600 12px system-ui;";
+const modeBtn = document.createElement("button");
+modeBtn.textContent = "🧭 Mod: Serbest";
+modeBtn.style.cssText =
+  "background:#0ea5e9;color:#fff;border:none;border-radius:999px;padding:4px 10px;font:700 11px system-ui;cursor:pointer;";
+const missionText = document.createElement("span");
+missionText.textContent = "İstediğin koya yelken aç";
+modeBar.appendChild(modeBtn);
+modeBar.appendChild(missionText);
+document.body.appendChild(modeBar);
+
+// --- Kaloma (Önerilen Zincir) Göstergesi ---
+const kalomaHint = document.createElement("div");
+kalomaHint.style.cssText = "margin-top:6px;font:600 11px system-ui;color:#38bdf8;text-align:center;";
+anchorPanel.appendChild(kalomaHint);
+
 // --- Babylon.js Motor & Sahne ---
 const engine = new Engine(canvas, true, {
   preserveDrawingBuffer: false,
@@ -55,41 +74,47 @@ const engine = new Engine(canvas, true, {
   powerPreference: "high-performance",
 });
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.56, 0.81, 0.96, 1.0);
+scene.clearColor = new Color4(0.52, 0.78, 0.95, 1.0);
 scene.fogMode = Scene.FOGMODE_EXP2;
-scene.fogColor = new Color3(0.72, 0.88, 0.98);
+scene.fogColor = new Color3(0.68, 0.85, 0.96);
 scene.fogDensity = 0.0012;
-scene.ambientColor = new Color3(0.32, 0.42, 0.52);
+scene.ambientColor = new Color3(0.3, 0.4, 0.5);
 
-// --- Ferah Akdeniz Işıklandırması ---
+// --- Işıklandırma ---
 const hemiLight = new HemisphericLight("hemi", new Vector3(0, 1, 0), scene);
-hemiLight.intensity = 1.15;
+hemiLight.intensity = 1.1;
 hemiLight.diffuse = new Color3(0.98, 0.99, 1.0);
-hemiLight.groundColor = new Color3(0.22, 0.52, 0.68);
+hemiLight.groundColor = new Color3(0.18, 0.44, 0.6);
 
 const sunLight = new DirectionalLight("sun", new Vector3(-0.55, -0.78, 0.48), scene);
-sunLight.intensity = 2.0;
-sunLight.diffuse = new Color3(1.0, 0.97, 0.91);
+sunLight.intensity = 2.1;
+sunLight.diffuse = new Color3(1.0, 0.96, 0.9);
 sunLight.position = new Vector3(140, 200, -110);
 
-// --- Temiz Prosedürel Dokular ---
+// --- Prosedürel Dokular ---
 function createSkyTexture(): DynamicTexture {
   const tex = new DynamicTexture("skyTex", { width: 512, height: 256 }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, "#1d78d1");
-  grad.addColorStop(0.38, "#5eb6f7");
-  grad.addColorStop(0.72, "#cdebfa");
-  grad.addColorStop(1.0, "#fdf8eb");
+  grad.addColorStop(0.0, "#1565c0");
+  grad.addColorStop(0.4, "#4fa8f0");
+  grad.addColorStop(0.74, "#c5e8fa");
+  grad.addColorStop(1.0, "#fef7e6");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
   for (let i = 0; i < 20; i++) {
-    const cx = Math.random() * 512;
-    const cy = 48 + Math.random() * 92;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 28 + Math.random() * 48, 5 + Math.random() * 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      Math.random() * 512,
+      46 + Math.random() * 90,
+      28 + Math.random() * 48,
+      5 + Math.random() * 8,
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
   }
   tex.update();
@@ -99,16 +124,20 @@ function createSkyTexture(): DynamicTexture {
 function createWaterTexture(): DynamicTexture {
   const tex = new DynamicTexture("waterTex", { width: 256, height: 256 }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
-  ctx.fillStyle = "#0a7fa8";
+  ctx.fillStyle = "#0a6f94";
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 140; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const w = 18 + Math.random() * 38;
-    const h = 2.5 + Math.random() * 4.5;
-    ctx.fillStyle = i % 2 === 0 ? "rgba(125, 211, 252, 0.22)" : "rgba(7, 89, 133, 0.22)";
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(125, 211, 252, 0.2)" : "rgba(6, 68, 102, 0.24)";
     ctx.beginPath();
-    ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      Math.random() * 256,
+      Math.random() * 256,
+      16 + Math.random() * 34,
+      2.5 + Math.random() * 4.5,
+      0,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
   }
   tex.update();
@@ -122,12 +151,12 @@ function createWaterTexture(): DynamicTexture {
 function createTeakTexture(): DynamicTexture {
   const tex = new DynamicTexture("teakTex", { width: 256, height: 256 }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
-  ctx.fillStyle = "#c18e5d";
+  ctx.fillStyle = "#b88454";
   ctx.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 16) {
-    ctx.fillStyle = x % 32 === 0 ? "#b38050" : "#cb9a6b";
+    ctx.fillStyle = x % 32 === 0 ? "#a97647" : "#c59363";
     ctx.fillRect(x, 0, 14, 256);
-    ctx.fillStyle = "#3a2617";
+    ctx.fillStyle = "#2d1d12";
     ctx.fillRect(x + 14, 0, 2, 256);
   }
   tex.update();
@@ -141,9 +170,9 @@ function createIslandTexture(baseHex: string, spotHex: string): DynamicTexture {
   ctx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 180; i++) {
     ctx.fillStyle = spotHex;
-    ctx.globalAlpha = 0.16 + Math.random() * 0.2;
+    ctx.globalAlpha = 0.18 + Math.random() * 0.22;
     ctx.beginPath();
-    ctx.arc(Math.random() * 256, Math.random() * 256, 5 + Math.random() * 16, 0, Math.PI * 2);
+    ctx.arc(Math.random() * 256, Math.random() * 256, 5 + Math.random() * 14, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -152,20 +181,24 @@ function createIslandTexture(baseHex: string, spotHex: string): DynamicTexture {
 }
 
 // --- Gökyüzü Kubbesi ve Güneş ---
-const skyDome = MeshBuilder.CreateSphere("skyDome", { diameter: 1800, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
+const skyDome = MeshBuilder.CreateSphere(
+  "skyDome",
+  { diameter: 1800, segments: 24, sideOrientation: Mesh.BACKSIDE },
+  scene
+);
 const skyMat = new StandardMaterial("skyMat", scene);
 skyMat.emissiveTexture = createSkyTexture();
 skyMat.disableLighting = true;
 skyDome.material = skyMat;
 
 const sunDisc = MeshBuilder.CreateSphere("sunDisc", { diameter: 38, segments: 12 }, scene);
-sunDisc.position = new Vector3(360, 260, 480);
+sunDisc.position = new Vector3(360, 250, 480);
 const sunDiscMat = new StandardMaterial("sunDiscMat", scene);
 sunDiscMat.emissiveColor = new Color3(1.0, 0.96, 0.8);
 sunDiscMat.disableLighting = true;
 sunDisc.material = sunDiscMat;
 
-// --- Turkuaz Akdeniz Denizi ---
+// --- Deniz ---
 const oceanSize = 1400;
 const oceanSubdiv = 56;
 const ocean = MeshBuilder.CreateGround(
@@ -175,11 +208,11 @@ const ocean = MeshBuilder.CreateGround(
 );
 const waterTex = createWaterTexture();
 const oceanMat = new PBRMaterial("oceanMat", scene);
-oceanMat.albedoColor = new Color3(0.05, 0.56, 0.74);
+oceanMat.albedoColor = new Color3(0.04, 0.5, 0.68);
 oceanMat.albedoTexture = waterTex;
-oceanMat.metallic = 0.18;
-oceanMat.roughness = 0.16;
-oceanMat.environmentIntensity = 1.15;
+oceanMat.metallic = 0.22;
+oceanMat.roughness = 0.15;
+oceanMat.environmentIntensity = 1.2;
 ocean.material = oceanMat;
 
 const oceanPositions = ocean.getVerticesData(VertexBuffer.PositionKind)!;
@@ -187,6 +220,7 @@ const oceanPositions = ocean.getVerticesData(VertexBuffer.PositionKind)!;
 // Rüzgâr & Dalga
 let windAngle = Math.PI * 0.25;
 let windKnots = 6;
+let currentDepth = 12;
 
 function getWaveHeight(x: number, z: number, t: number): number {
   const amp = 0.52 + windKnots * 0.032;
@@ -223,29 +257,55 @@ const bays: BayPoint[] = [
 ];
 
 let selectedTarget: BayPoint | null = bays[1];
+let guestMode = false;
+let missionStage: "pickup" | "dropoff" = "pickup";
+let missionScore = 0;
+
+function pickNextMission() {
+  const target = bays[Math.floor(Math.random() * bays.length)];
+  selectedTarget = target;
+  if (missionStage === "pickup") {
+    missionText.textContent = `Misafir al: ${target.name} (${missionScore} puan)`;
+  } else {
+    missionText.textContent = `Misafir bırak: ${target.name} (${missionScore} puan)`;
+  }
+}
+
+modeBtn.addEventListener("click", () => {
+  guestMode = !guestMode;
+  if (guestMode) {
+    modeBtn.textContent = "👥 Mod: Misafir";
+    modeBtn.style.background = "#10b981";
+    missionStage = "pickup";
+    pickNextMission();
+    showAlert("Misafir Alma Modu başladı!");
+  } else {
+    modeBtn.textContent = "🧭 Mod: Serbest";
+    modeBtn.style.background = "#0ea5e9";
+    missionText.textContent = "İstediğin koya yelken aç";
+    showAlert("Serbest Mod aktif.");
+  }
+});
 
 function buildGocekFethiye() {
   const sandMat = new PBRMaterial("sandMat", scene);
   sandMat.albedoTexture = createIslandTexture("#e6d5b8", "#d4be98");
   sandMat.roughness = 0.9;
-  sandMat.metallic = 0;
 
   const grassMat = new PBRMaterial("grassMat", scene);
   grassMat.albedoTexture = createIslandTexture("#4e8a4a", "#3c6f39");
   grassMat.roughness = 0.88;
-  grassMat.metallic = 0;
 
   const rockMat = new PBRMaterial("rockMat", scene);
-  rockMat.albedoTexture = createIslandTexture("#948c82", "#736c63");
-  rockMat.roughness = 0.85;
-  rockMat.metallic = 0.04;
+  rockMat.albedoTexture = createIslandTexture("#8b8379", "#69625a");
+  rockMat.roughness = 0.86;
 
   const pineMat = new PBRMaterial("pineMat", scene);
-  pineMat.albedoColor = new Color3(0.16, 0.39, 0.19);
-  pineMat.roughness = 0.85;
+  pineMat.albedoColor = new Color3(0.14, 0.36, 0.17);
+  pineMat.roughness = 0.86;
 
   const trunkMat = new PBRMaterial("trunkMat", scene);
-  trunkMat.albedoColor = new Color3(0.42, 0.28, 0.18);
+  trunkMat.albedoColor = new Color3(0.38, 0.25, 0.16);
   trunkMat.roughness = 0.92;
 
   const woodMat = new PBRMaterial("woodMat", scene);
@@ -253,35 +313,47 @@ function buildGocekFethiye() {
   woodMat.roughness = 0.65;
 
   const roofMat = new PBRMaterial("roofMat", scene);
-  roofMat.albedoColor = new Color3(0.82, 0.34, 0.26);
+  roofMat.albedoColor = new Color3(0.8, 0.32, 0.24);
   roofMat.roughness = 0.78;
 
   const wallMat = new PBRMaterial("wallMat", scene);
-  wallMat.albedoColor = new Color3(0.97, 0.96, 0.93);
-  wallMat.roughness = 0.75;
+  wallMat.albedoColor = new Color3(0.96, 0.95, 0.91);
+  wallMat.roughness = 0.76;
 
   function addPineTree(x: number, y: number, z: number, scale: number) {
-    const trunk = MeshBuilder.CreateCylinder("trunk", { diameter: 0.65 * scale, height: 3.4 * scale, tessellation: 8 }, scene);
+    const trunk = MeshBuilder.CreateCylinder(
+      "trunk",
+      { diameter: 0.65 * scale, height: 3.4 * scale, tessellation: 8 },
+      scene
+    );
     trunk.position = new Vector3(x, y + 1.4 * scale, z);
     trunk.material = trunkMat;
 
-    const c1 = MeshBuilder.CreateCylinder("c1", { diameterTop: 0.35, diameterBottom: 4.5 * scale, height: 4.4 * scale, tessellation: 8 }, scene);
+    const c1 = MeshBuilder.CreateCylinder(
+      "c1",
+      { diameterTop: 0.35, diameterBottom: 4.5 * scale, height: 4.4 * scale, tessellation: 8 },
+      scene
+    );
     c1.position = new Vector3(x, y + 4.3 * scale, z);
     c1.material = pineMat;
 
-    const c2 = MeshBuilder.CreateCylinder("c2", { diameterTop: 0.25, diameterBottom: 3.1 * scale, height: 3.6 * scale, tessellation: 8 }, scene);
+    const c2 = MeshBuilder.CreateCylinder(
+      "c2",
+      { diameterTop: 0.25, diameterBottom: 3.1 * scale, height: 3.6 * scale, tessellation: 8 },
+      scene
+    );
     c2.position = new Vector3(x, y + 6.9 * scale, z);
     c2.material = pineMat;
   }
 
   function addIsland(name: string, x: number, z: number, radius: number, height: number, rocky = false) {
-    const shallow = MeshBuilder.CreateDisc(name + "_shallow", { radius: radius * 1.48, tessellation: 24 }, scene);
+    const shallow = MeshBuilder.CreateDisc(name + "_shallow", { radius: radius * 1.46, tessellation: 24 }, scene);
     shallow.rotation.x = Math.PI / 2;
     shallow.position = new Vector3(x, 0.05, z);
     const shMat = new StandardMaterial(name + "_shMat", scene);
-    shMat.diffuseColor = new Color3(0.22, 0.86, 0.84);
-    shMat.emissiveColor = new Color3(0.09, 0.36, 0.38);
-    shMat.alpha = 0.45;
+    shMat.diffuseColor = new Color3(0.18, 0.84, 0.82);
+    shMat.emissiveColor = new Color3(0.08, 0.34, 0.38);
+    shMat.alpha = 0.44;
     shallow.material = shMat;
 
     const base = MeshBuilder.CreateCylinder(
@@ -292,7 +364,11 @@ function buildGocekFethiye() {
     base.position = new Vector3(x, 0.15, z);
     base.material = rocky ? rockMat : sandMat;
 
-    const top = MeshBuilder.CreateSphere(name + "_hill", { diameterX: radius * 1.58, diameterY: height * 1.4, diameterZ: radius * 1.58, segments: 14 }, scene);
+    const top = MeshBuilder.CreateSphere(
+      name + "_hill",
+      { diameterX: radius * 1.56, diameterY: height * 1.4, diameterZ: radius * 1.56, segments: 14 },
+      scene
+    );
     top.position = new Vector3(x, 1.0, z);
     top.material = rocky ? rockMat : grassMat;
 
@@ -345,7 +421,11 @@ function buildGocekFethiye() {
   office.position = new Vector3(44, 3.4, -12);
   office.material = wallMat;
 
-  const officeRoof = MeshBuilder.CreateCylinder("officeRoof", { diameterTop: 0, diameterBottom: 17, height: 4.5, tessellation: 4 }, scene);
+  const officeRoof = MeshBuilder.CreateCylinder(
+    "officeRoof",
+    { diameterTop: 0, diameterBottom: 17, height: 4.5, tessellation: 4 },
+    scene
+  );
   officeRoof.position = new Vector3(44, 8.8, -12);
   officeRoof.rotation.y = Math.PI / 4;
   officeRoof.material = roofMat;
@@ -354,149 +434,144 @@ function buildGocekFethiye() {
   colliders.push({ x: 32, z: -12, r: 6 });
   colliders.push({ x: 32, z: 2, r: 6 });
   colliders.push({ x: 44, z: -12, r: 9 });
-
-  const buoyGreenMat = new PBRMaterial("buoyGreen", scene);
-  buoyGreenMat.albedoColor = new Color3(0.1, 0.88, 0.42);
-  buoyGreenMat.roughness = 0.3;
-  const buoyRedMat = new PBRMaterial("buoyRed", scene);
-  buoyRedMat.albedoColor = new Color3(0.95, 0.24, 0.24);
-  buoyRedMat.roughness = 0.3;
-
-  [
-    { x: -12, z: 25, green: true },
-    { x: 16, z: 25, green: false },
-    { x: -24, z: 70, green: true },
-    { x: 8, z: 70, green: false },
-  ].forEach((b, idx) => {
-    const buoy = MeshBuilder.CreateCylinder("buoy" + idx, { diameterTop: 0.55, diameterBottom: 1.75, height: 3.1, tessellation: 12 }, scene);
-    buoy.position = new Vector3(b.x, 1.15, b.z);
-    buoy.material = b.green ? buoyGreenMat : buoyRedMat;
-  });
 }
 buildGocekFethiye();
 
-// --- Modern Stilizeli Lüks Motoryat ---
+// --- Keskin & Şık Hatlı Lüks Motoryat (PBR) ---
 const yachtRoot = new TransformNode("yachtRoot", scene);
 yachtRoot.position = new Vector3(0, 0, -25);
 
 const hullMat = new PBRMaterial("hullMat", scene);
-hullMat.albedoColor = new Color3(0.98, 0.99, 1.0);
-hullMat.metallic = 0.05;
-hullMat.roughness = 0.14;
+hullMat.albedoColor = new Color3(0.97, 0.98, 1.0);
+hullMat.metallic = 0.08;
+hullMat.roughness = 0.16;
 
 const stripeMat = new PBRMaterial("stripeMat", scene);
-stripeMat.albedoColor = new Color3(0.05, 0.22, 0.48);
-stripeMat.metallic = 0.2;
+stripeMat.albedoColor = new Color3(0.04, 0.19, 0.44);
+stripeMat.metallic = 0.25;
 stripeMat.roughness = 0.2;
 
 const teakMat = new PBRMaterial("teakMat", scene);
 teakMat.albedoTexture = createTeakTexture();
-teakMat.roughness = 0.52;
+teakMat.roughness = 0.54;
 
 const chromeMat = new PBRMaterial("chromeMat", scene);
-chromeMat.albedoColor = new Color3(0.92, 0.94, 0.97);
+chromeMat.albedoColor = new Color3(0.9, 0.92, 0.96);
 chromeMat.metallic = 0.95;
 chromeMat.roughness = 0.1;
 
 const glassMat = new PBRMaterial("glassMat", scene);
-glassMat.albedoColor = new Color3(0.08, 0.24, 0.36);
-glassMat.metallic = 0.35;
+glassMat.albedoColor = new Color3(0.05, 0.18, 0.28);
+glassMat.metallic = 0.4;
 glassMat.roughness = 0.06;
-glassMat.alpha = 0.86;
+glassMat.alpha = 0.85;
 
 const cushionMat = new PBRMaterial("cushionMat", scene);
-cushionMat.albedoColor = new Color3(0.96, 0.94, 0.89);
-cushionMat.roughness = 0.82;
+cushionMat.albedoColor = new Color3(0.94, 0.91, 0.85);
+cushionMat.roughness = 0.84;
 
 // Yüzme platformu
-const platform = MeshBuilder.CreateBox("platform", { width: 3.9, height: 0.24, depth: 1.9 }, scene);
+const platform = MeshBuilder.CreateBox("platform", { width: 3.9, height: 0.26, depth: 1.9 }, scene);
 platform.position = new Vector3(0, 0.18, -5.2);
 platform.material = teakMat;
 platform.parent = yachtRoot;
 
-// Yumuşak ana gövde
-const hull = MeshBuilder.CreateSphere("hull", { diameterX: 4.3, diameterY: 2.3, diameterZ: 12.8, segments: 18 }, scene);
-hull.scaling = new Vector3(1, 0.72, 1);
-hull.position = new Vector3(0, 0.58, 0.3);
+// Ana gövde
+const hull = MeshBuilder.CreateBox("hull", { width: 3.9, height: 1.45, depth: 9.2 }, scene);
+hull.position = new Vector3(0, 0.55, 0);
 hull.material = hullMat;
 hull.parent = yachtRoot;
 
-// Alt şerit
-const hullStripe = MeshBuilder.CreateSphere("hullStripe", { diameterX: 4.36, diameterY: 0.55, diameterZ: 12.2, segments: 16 }, scene);
-hullStripe.position = new Vector3(0, 0.86, 0.25);
+// Lacivert gövde şeridi
+const hullStripe = MeshBuilder.CreateBox("hullStripe", { width: 3.98, height: 0.24, depth: 9.1 }, scene);
+hullStripe.position = new Vector3(0, 0.86, 0);
 hullStripe.material = stripeMat;
 hullStripe.parent = yachtRoot;
 
-// Üst tik güverte
-const foreDeck = MeshBuilder.CreateBox("foreDeck", { width: 3.1, height: 0.14, depth: 8.6 }, scene);
-foreDeck.position = new Vector3(0, 1.32, -0.2);
+// Sivri burun (pruva)
+const bow = MeshBuilder.CreateCylinder(
+  "bow",
+  { diameterTop: 0.25, diameterBottom: 3.9, height: 4.2, tessellation: 6 },
+  scene
+);
+bow.rotation.x = Math.PI / 2;
+bow.scaling.y = 0.37;
+bow.position = new Vector3(0, 0.56, 6.6);
+bow.material = hullMat;
+bow.parent = yachtRoot;
+
+// Ön güverte tik kaplama
+const foreDeck = MeshBuilder.CreateBox("foreDeck", { width: 3.2, height: 0.12, depth: 3.8 }, scene);
+foreDeck.position = new Vector3(0, 1.3, 3.6);
 foreDeck.material = teakMat;
 foreDeck.parent = yachtRoot;
 
 // Ön güneşlenme minderleri
-const sunPad = MeshBuilder.CreateBox("sunPad", { width: 2.3, height: 0.22, depth: 2.5 }, scene);
-sunPad.position = new Vector3(0, 1.44, 3.3);
+const sunPad = MeshBuilder.CreateBox("sunPad", { width: 2.2, height: 0.22, depth: 2.4 }, scene);
+sunPad.position = new Vector3(0, 1.4, 3.8);
 sunPad.material = cushionMat;
 sunPad.parent = yachtRoot;
 
-// Modern oval salon / kamara
-const cabin = MeshBuilder.CreateSphere("cabin", { diameterX: 3.25, diameterY: 2.0, diameterZ: 6.8, segments: 16 }, scene);
-cabin.scaling = new Vector3(1, 0.78, 1);
-cabin.position = new Vector3(0, 1.9, -0.55);
+// Alt salon kamara
+const cabin = MeshBuilder.CreateBox("cabin", { width: 3.05, height: 1.35, depth: 5.1 }, scene);
+cabin.position = new Vector3(0, 1.85, -0.5);
 cabin.material = hullMat;
 cabin.parent = yachtRoot;
 
-// Panoramik cam şerit
-const salonGlass = MeshBuilder.CreateCylinder("salonGlass", { diameterTop: 2.95, diameterBottom: 3.28, height: 0.62, tessellation: 18 }, scene);
-salonGlass.scaling = new Vector3(1.02, 1, 1.85);
-salonGlass.position = new Vector3(0, 2.02, -0.45);
-salonGlass.material = glassMat;
-salonGlass.parent = yachtRoot;
+// Yan salon camları
+const sideWin = MeshBuilder.CreateBox("sideWin", { width: 3.12, height: 0.58, depth: 3.5 }, scene);
+sideWin.position = new Vector3(0, 1.98, -0.45);
+sideWin.material = glassMat;
+sideWin.parent = yachtRoot;
 
-// Flybridge üst güverte
-const flybridge = MeshBuilder.CreateSphere("flybridge", { diameterX: 2.7, diameterY: 0.48, diameterZ: 4.9, segments: 14 }, scene);
-flybridge.position = new Vector3(0, 2.66, -0.95);
+// Eğimli ön cam
+const windshield = MeshBuilder.CreateBox("windshield", { width: 2.8, height: 0.8, depth: 1.1 }, scene);
+windshield.position = new Vector3(0, 1.98, 2.22);
+windshield.rotation.x = -0.45;
+windshield.material = glassMat;
+windshield.parent = yachtRoot;
+
+// Flybridge tavan & radar kemeri
+const flybridge = MeshBuilder.CreateBox("flybridge", { width: 2.65, height: 0.2, depth: 3.9 }, scene);
+flybridge.position = new Vector3(0, 2.62, -1.0);
 flybridge.material = hullMat;
 flybridge.parent = yachtRoot;
 
-// Radar kemeri
-const arch = MeshBuilder.CreateTorus("arch", { diameter: 2.2, thickness: 0.32, tessellation: 18 }, scene);
-arch.scaling = new Vector3(1.1, 0.85, 0.75);
-arch.rotation.x = 0.2;
-arch.position = new Vector3(0, 2.9, -2.1);
+const arch = MeshBuilder.CreateBox("arch", { width: 2.68, height: 0.9, depth: 0.55 }, scene);
+arch.position = new Vector3(0, 3.08, -2.2);
 arch.material = stripeMat;
 arch.parent = yachtRoot;
 
-// Paslanmaz ön korkuluklar
-const railL = MeshBuilder.CreateCylinder("railL", { diameter: 0.07, height: 5.2, tessellation: 8 }, scene);
+// Paslanmaz korkuluklar
+const railL = MeshBuilder.CreateCylinder("railL", { diameter: 0.08, height: 5.6, tessellation: 6 }, scene);
 railL.rotation.x = Math.PI / 2;
-railL.position = new Vector3(-1.55, 1.66, 2.6);
+railL.position = new Vector3(-1.75, 1.65, 2.8);
 railL.material = chromeMat;
 railL.parent = yachtRoot;
 
-const railR = MeshBuilder.CreateCylinder("railR", { diameter: 0.07, height: 5.2, tessellation: 8 }, scene);
+const railR = MeshBuilder.CreateCylinder("railR", { diameter: 0.08, height: 5.6, tessellation: 6 }, scene);
 railR.rotation.x = Math.PI / 2;
-railR.position = new Vector3(1.55, 1.66, 2.6);
+railR.position = new Vector3(1.75, 1.65, 2.8);
 railR.material = chromeMat;
 railR.parent = yachtRoot;
 
-const navLight = new PointLight("navLight", new Vector3(0, 3.6, -2.1), scene);
+const navLight = new PointLight("navLight", new Vector3(0, 3.6, -2.2), scene);
 navLight.intensity = 0;
 navLight.range = 30;
-navLight.diffuse = new Color3(1, 0.92, 0.75);
+navLight.diffuse = new Color3(1, 0.92, 0.72);
 navLight.parent = yachtRoot;
 
 // --- Tekne Arkası Beyaz Su İzi (Wake) ---
 const wakePool: { mesh: Mesh; age: number; maxAge: number }[] = [];
 const wakeMat = new StandardMaterial("wakeMat", scene);
 wakeMat.diffuseColor = new Color3(0.98, 1.0, 1.0);
-wakeMat.emissiveColor = new Color3(0.68, 0.88, 0.96);
+wakeMat.emissiveColor = new Color3(0.62, 0.84, 0.94);
 wakeMat.alpha = 0.6;
 
 let wakeTimer = 0;
 function spawnWake(x: number, z: number, headingRad: number, spd: number) {
   const size = 1.45 + Math.min(Math.abs(spd) * 0.14, 2.0);
-  const foam = MeshBuilder.CreateDisc("wake", { radius: size, tessellation: 12 }, scene);
+  const foam = MeshBuilder.CreateDisc("wake", { radius: size, tessellation: 10 }, scene);
   foam.rotation.x = Math.PI / 2;
   foam.position = new Vector3(x - Math.sin(headingRad) * 5.8, 0.12, z - Math.cos(headingRad) * 5.8);
   foam.material = wakeMat;
@@ -532,22 +607,22 @@ timeBtn.addEventListener("click", () => {
   timeMode = (timeMode + 1) % 3;
   if (timeMode === 0) {
     timeBtn.textContent = "☀️ GÜNDÜZ";
-    scene.fogColor = new Color3(0.72, 0.88, 0.98);
-    hemiLight.intensity = 1.15;
-    sunLight.intensity = 2.0;
-    sunLight.diffuse = new Color3(1.0, 0.97, 0.91);
-    oceanMat.albedoColor = new Color3(0.05, 0.56, 0.74);
+    scene.fogColor = new Color3(0.68, 0.85, 0.96);
+    hemiLight.intensity = 1.1;
+    sunLight.intensity = 2.1;
+    sunLight.diffuse = new Color3(1.0, 0.96, 0.9);
+    oceanMat.albedoColor = new Color3(0.04, 0.5, 0.68);
     skyMat.emissiveColor = new Color3(1, 1, 1);
     sunDisc.isVisible = true;
     navLight.intensity = 0;
     windKnots = 6;
   } else if (timeMode === 1) {
     timeBtn.textContent = "🌅 GÜN BATIMI";
-    scene.fogColor = new Color3(0.92, 0.58, 0.42);
+    scene.fogColor = new Color3(0.9, 0.56, 0.4);
     hemiLight.intensity = 0.65;
     sunLight.intensity = 1.65;
-    sunLight.diffuse = new Color3(1.0, 0.66, 0.38);
-    oceanMat.albedoColor = new Color3(0.1, 0.3, 0.48);
+    sunLight.diffuse = new Color3(1.0, 0.65, 0.36);
+    oceanMat.albedoColor = new Color3(0.1, 0.28, 0.46);
     skyMat.emissiveColor = new Color3(1.0, 0.62, 0.42);
     sunDisc.isVisible = true;
     navLight.intensity = 1.0;
@@ -709,12 +784,29 @@ let alertTimer = 0;
 function showAlert(msg: string) {
   alertBox.textContent = msg;
   alertBox.classList.remove("hidden");
-  alertTimer = 1.8;
+  alertTimer = 2.0;
+}
+
+function getRecommendedChain(): number {
+  const factor = windKnots >= 10 ? 5 : 3;
+  return Math.max(10, Math.round(currentDepth * factor));
+}
+
+function updateKalomaUI() {
+  const rec = getRecommendedChain();
+  if (chainLength >= rec) {
+    kalomaHint.textContent = `✅ Güvenli Demir (Önerilen: ${rec}m | ${windKnots >= 10 ? "5x Rüzgârlı" : "3x Sakin"})`;
+    kalomaHint.style.color = "#4ade80";
+  } else {
+    kalomaHint.textContent = `⚠️ Zincir Kısa! Önerilen: ${rec}m (${windKnots >= 10 ? "5x Rüzgârlı" : "3x Sakin"})`;
+    kalomaHint.style.color = "#fbbf24";
+  }
 }
 
 chainSlider.addEventListener("input", () => {
   chainLength = parseInt(chainSlider.value, 10);
   chainValEl.textContent = `${chainLength}m`;
+  updateKalomaUI();
 });
 
 anchorBtn.addEventListener("click", () => {
@@ -726,7 +818,23 @@ anchorBtn.addEventListener("click", () => {
     anchorPanel.classList.remove("hidden");
     throttleInput = 0;
     throttleSlider.value = "0";
-    showAlert("Demir atıldı!");
+    updateKalomaUI();
+
+    const rec = getRecommendedChain();
+    showAlert(`Demir atıldı! Önerilen kaloma: ${rec}m`);
+
+    // Misafir Alma Modu kontrolü
+    if (guestMode && selectedTarget) {
+      const dist = Math.hypot(yachtRoot.position.x - selectedTarget.x, yachtRoot.position.z - selectedTarget.z);
+      if (dist < 42 && chainLength >= rec) {
+        missionScore += 100;
+        missionStage = missionStage === "pickup" ? "dropoff" : "pickup";
+        showAlert(`Harika! +100 puan (${selectedTarget.name})`);
+        pickNextMission();
+      } else if (dist < 42 && chainLength < rec) {
+        showAlert(`Zinciri en az ${rec}m yap!`);
+      }
+    }
   } else {
     anchorBtn.textContent = "⚓ DEMİR AT";
     anchorBtn.classList.remove("active");
@@ -829,6 +937,7 @@ scene.onBeforeRenderObservable.add(() => {
     const maxDrift = (chainLength / 60) * 2.2;
     yachtRoot.position.x = anchorPos.x + Math.sin(elapsed * 0.55) * maxDrift;
     yachtRoot.position.z = anchorPos.z + Math.cos(elapsed * 0.42) * maxDrift;
+    updateKalomaUI();
   } else {
     if (activeThrottle > 0) {
       speed += activeThrottle * acceleration * dt;
@@ -913,7 +1022,8 @@ scene.onBeforeRenderObservable.add(() => {
     const d = Math.hypot(yachtRoot.position.x - c.x, yachtRoot.position.z - c.z) - c.r;
     if (d < minEdgeDist) minEdgeDist = d;
   }
-  depthEl.innerHTML = `${Math.max(2.2, Math.min(48, minEdgeDist * 0.48 + 3.2)).toFixed(1)} <small>m</small>`;
+  currentDepth = Math.max(2.2, Math.min(48, minEdgeDist * 0.48 + 3.2));
+  depthEl.innerHTML = `${currentDepth.toFixed(1)} <small>m</small>`;
 
   let nearestBay = "GÖCEK KÖRFEZİ";
   let bestBayDist = 9999;
