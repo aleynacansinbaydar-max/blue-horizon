@@ -12,17 +12,13 @@ import {
   Mesh,
   DynamicTexture
 } from "@babylonjs/core";
-
 import * as L from "leaflet";
 
-// --------------------------------------------------
-// BLUE HORIZON - YACHT SIMULATOR
-// --------------------------------------------------
+type GameMode = "free" | "guest" | "training" | "practice" | "colreg";
 
-const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement | null;
-
+const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
 if (!canvas) {
-  throw new Error("HTML element bulunamadı: renderCanvas");
+  throw new Error("renderCanvas bulunamadı.");
 }
 
 const engine = new Engine(canvas, true, {
@@ -33,223 +29,178 @@ const engine = new Engine(canvas, true, {
 });
 
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.55, 0.76, 0.88, 1);
+scene.clearColor = new Color4(0.45, 0.72, 0.88, 1);
+scene.fogMode = Scene.FOGMODE_EXP2;
+scene.fogDensity = 0.0014;
+scene.fogColor = new Color3(0.55, 0.78, 0.9);
 
-// --------------------------------------------------
-// GAME STATE
-// --------------------------------------------------
-
-type GameMode = "free" | "guest" | "training" | "practice" | "colreg";
-
+// Oyun durumu
 let gameMode: GameMode = "free";
-
-let speed = 0;
-let throttle = 0;
-let rudder = 0;
-let heading = 0;
+let speed = 0; // birim/sn
+let throttle = 0; // -100 .. 100
+let rudder = 0; // -1 .. 1
+let bowThruster = 0; // -1 .. 1
+let heading = 0; // radyan
 let anchored = false;
-let cameraMode = 0;
-let timeMode = 0;
+let chainLength = 30;
+let cameraMode = 0; // 0: Takip, 1: Yakın, 2: Üstten
+let timeMode = 0; // 0: Gündüz, 1: Gün Batımı, 2: Gece
 let hullIntegrity = 100;
+let score = 0;
+let missionTime = 0;
+let missionCompleted = false;
+let guestPickedUp = false;
 
 let joystickX = 0;
 let joystickY = 0;
-let bowThruster = 0;
+let joystickActive = false;
 
 let targetPosition: L.LatLng | null = null;
 let map: L.Map | null = null;
 let targetMarker: L.Marker | null = null;
 let boatMarker: L.Marker | null = null;
 
-let missionCompleted = false;
-let guestPickedUp = false;
-
-// --------------------------------------------------
-// DOM HELPERS
-// --------------------------------------------------
-
-function getElement<T extends HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) {
-    throw new Error(`HTML element bulunamadı: ${id}`);
+// DOM yardımcıları
+function el<T extends HTMLElement>(id: string): T {
+  const node = document.getElementById(id);
+  if (!node) {
+    throw new Error(`Element eksik: ${id}`);
   }
-  return element as T;
+  return node as T;
 }
 
-const speedElement = getElement("speed");
-const gearElement = getElement("gear");
-const depthElement = getElement("depth");
-const windElement = getElement("wind");
-const zoneElement = getElement("zone");
-const compassElement = getElement("compass");
+const speedEl = el("speed");
+const gearEl = el("gear");
+const depthEl = el("depth");
+const windEl = el("wind");
+const zoneEl = el("zone");
+const compassEl = el("compass");
+const alertBox = el("alertBox");
+const throttleInput = el<HTMLInputElement>("throttle");
+const throttleValue = el("throttleValue");
+const anchorPanel = el("anchorPanel");
+const chainSlider = el<HTMLInputElement>("chainSlider");
+const chainValue = el("chainValue");
+const anchorAdvice = el("anchorAdvice");
+const minimap = el<HTMLCanvasElement>("minimap");
+const minimapCtx = minimap.getContext("2d");
+const mapModal = el("mapModal");
+const modeModal = el("modeModal");
 
-const alertBox = getElement("alertBox");
-const throttleInput = getElement<HTMLInputElement>("throttle");
-const throttleValue = getElement("throttleValue");
-
-const anchorPanel = getElement("anchorPanel");
-const chainSlider = getElement<HTMLInputElement>("chainSlider");
-const chainValue = getElement("chainValue");
-const anchorAdvice = getElement("anchorAdvice");
-
-const minimap = getElement<HTMLCanvasElement>("minimap");
-const minimapContext = minimap.getContext("2d");
-
-const mapModal = getElement("mapModal");
-const modeModal = getElement("modeModal");
-
-// --------------------------------------------------
-// MATERIALS
-// --------------------------------------------------
-
-function material(
-  name: string,
-  color: Color3,
-  pürüzlülük = 0.2
-): StandardMaterial {
+// Materyaller
+function createMat(name: string, diffuse: Color3, roughness = 0.25): StandardMaterial {
   const mat = new StandardMaterial(name, scene);
-  mat.diffuseColor = color;
-  mat.specularColor = new Color3(0.25, 0.25, 0.25);
-  const clampedRoughness = Math.max(0.05, Math.min(1, pürüzlülük));
-  mat.specularPower = Math.max(8, Math.round(128 * (1 - clampedRoughness)));
+  mat.diffuseColor = diffuse;
+  mat.specularColor = new Color3(0.3, 0.3, 0.3);
+  const r = Math.max(0.05, Math.min(1, roughness));
+  mat.specularPower = Math.max(8, Math.round(128 * (1 - r)));
   return mat;
 }
 
-const seaMaterial = material("sea", new Color3(0.025, 0.24, 0.36), 0.15);
-seaMaterial.alpha = 0.96;
+const seaMat = createMat("sea", new Color3(0.03, 0.26, 0.39), 0.15);
+seaMat.alpha = 0.96;
 
-const hullMaterial = material("hull", new Color3(0.91, 0.92, 0.88), 0.25);
-const darkMaterial = material("dark", new Color3(0.055, 0.09, 0.12), 0.35);
-const deckMaterial = material("deck", new Color3(0.69, 0.56, 0.38), 0.55);
-const glassMaterial = material("glass", new Color3(0.12, 0.31, 0.4), 0.1);
-const islandMaterial = material("island", new Color3(0.15, 0.32, 0.19), 0.75);
-const foamMaterial = material("foam", new Color3(0.8, 0.92, 0.95), 0.6);
+const hullMat = createMat("hull", new Color3(0.94, 0.95, 0.92), 0.2);
+const darkMat = createMat("dark", new Color3(0.07, 0.11, 0.15), 0.35);
+const deckMat = createMat("deck", new Color3(0.72, 0.56, 0.36), 0.55);
+const glassMat = createMat("glass", new Color3(0.12, 0.35, 0.46), 0.08);
+const islandMat = createMat("island", new Color3(0.16, 0.36, 0.2), 0.75);
+const foamMat = createMat("foam", new Color3(0.88, 0.96, 0.98), 0.5);
+const buoyMat = createMat("buoy", new Color3(0.92, 0.24, 0.18), 0.3);
 
-// --------------------------------------------------
-// LIGHTING
-// --------------------------------------------------
-
+// Işıklar
 const skyLight = new HemisphericLight("skyLight", new Vector3(0, 1, 0), scene);
-skyLight.intensity = 0.9;
+skyLight.intensity = 0.95;
 
 const sunLight = new DirectionalLight("sunLight", new Vector3(-0.5, -1, 0.4), scene);
-sunLight.position = new Vector3(100, 150, -100);
-sunLight.intensity = 1.1;
+sunLight.position = new Vector3(120, 160, -120);
+sunLight.intensity = 1.2;
 
-// --------------------------------------------------
-// SEA
-// --------------------------------------------------
-
-const sea = MeshBuilder.CreateGround(
-  "sea",
-  {
-    width: 2000,
-    height: 2000,
-    subdivisions: 2
-  },
-  scene
-);
-
+// Deniz
+const sea = MeshBuilder.CreateGround("sea", { width: 2400, height: 2400, subdivisions: 32 }, scene);
 sea.position.y = -0.5;
-sea.material = seaMaterial;
+sea.material = seaMat;
 
-// --------------------------------------------------
-// YACHT
-// --------------------------------------------------
-
+// Yat modeli
 const yacht = new Mesh("yacht", scene);
 
 const hull = MeshBuilder.CreateBox("hull", { width: 4.4, height: 1.1, depth: 12 }, scene);
-hull.material = hullMaterial;
+hull.material = hullMat;
 hull.parent = yacht;
 hull.position.y = 0.25;
 
 const bow = MeshBuilder.CreateCylinder(
   "bow",
-  {
-    height: 1.1,
-    diameterTop: 0,
-    diameterBottom: 4.3,
-    tessellation: 4
-  },
+  { height: 1.1, diameterTop: 0, diameterBottom: 4.3, tessellation: 4 },
   scene
 );
 bow.rotation.y = Math.PI / 4;
 bow.rotation.x = Math.PI / 2;
 bow.scaling.z = 1.35;
-bow.material = hullMaterial;
+bow.material = hullMat;
 bow.parent = yacht;
 bow.position.set(0, 0.25, 6);
 
 const deck = MeshBuilder.CreateBox("deck", { width: 3.8, height: 0.25, depth: 8 }, scene);
 deck.position.set(0, 0.9, -0.2);
-deck.material = deckMaterial;
+deck.material = deckMat;
 deck.parent = yacht;
 
 const cabin = MeshBuilder.CreateBox("cabin", { width: 2.7, height: 1.5, depth: 3.6 }, scene);
 cabin.position.set(0, 1.7, -0.8);
-cabin.material = hullMaterial;
+cabin.material = hullMat;
 cabin.parent = yacht;
 
 const windows = MeshBuilder.CreateBox("windows", { width: 2.75, height: 0.75, depth: 3.65 }, scene);
 windows.position.set(0, 1.85, -0.8);
-windows.material = glassMaterial;
+windows.material = glassMat;
 windows.parent = yacht;
 
 const roof = MeshBuilder.CreateBox("roof", { width: 3.1, height: 0.18, depth: 4 }, scene);
 roof.position.set(0, 2.55, -0.8);
-roof.material = hullMaterial;
+roof.material = hullMat;
 roof.parent = yacht;
 
 const rearDeck = MeshBuilder.CreateBox("rearDeck", { width: 3.7, height: 0.2, depth: 2.2 }, scene);
 rearDeck.position.set(0, 0.85, -5);
-rearDeck.material = deckMaterial;
+rearDeck.material = deckMat;
 rearDeck.parent = yacht;
 
 const mast = MeshBuilder.CreateCylinder("mast", { height: 2.8, diameter: 0.12 }, scene);
 mast.position.set(0, 3.8, -0.6);
-mast.material = darkMaterial;
+mast.material = darkMat;
 mast.parent = yacht;
 
 const radar = MeshBuilder.CreateBox("radar", { width: 1.1, height: 0.08, depth: 0.3 }, scene);
 radar.position.set(0, 5.15, -0.6);
-radar.material = darkMaterial;
+radar.material = darkMat;
 radar.parent = yacht;
 
-// Yat marinadan açıkta başlar.
 yacht.position.set(18, 0, -65);
 
-// --------------------------------------------------
-// CAMERA
-// --------------------------------------------------
-
+// Kamera
 const camera = new FreeCamera("camera", new Vector3(18, 10, -87), scene);
 scene.activeCamera = camera;
 camera.minZ = 0.1;
-camera.maxZ = 3000;
+camera.maxZ = 3500;
 camera.fov = 0.85;
 camera.inputs.clear();
 
 function updateCamera(): void {
-  const angle = heading;
   let offset: Vector3;
-
   if (cameraMode === 0) {
-    offset = new Vector3(Math.sin(angle) * -22, 10, -Math.cos(angle) * 22);
+    offset = new Vector3(Math.sin(heading) * -22, 10, -Math.cos(heading) * 22);
   } else if (cameraMode === 1) {
-    offset = new Vector3(0, 5, -10);
+    offset = new Vector3(Math.sin(heading) * -8, 4.5, -Math.cos(heading) * -8);
   } else {
-    offset = new Vector3(0, 45, 0);
+    offset = new Vector3(0, 52, -0.01);
   }
 
-  camera.position = Vector3.Lerp(camera.position, yacht.position.add(offset), 0.08);
-  camera.setTarget(yacht.position.add(new Vector3(0, 1, 0)));
+  camera.position = Vector3.Lerp(camera.position, yacht.position.add(offset), 0.1);
+  camera.setTarget(yacht.position.add(new Vector3(0, 1.2, 0)));
 }
 
-// --------------------------------------------------
-// ISLANDS AND BAYS
-// --------------------------------------------------
-
+// Koylar ve adalar
 interface Bay {
   name: string;
   x: number;
@@ -273,41 +224,53 @@ const obstacles: { x: number; z: number; radius: number }[] = [];
 function createIsland(x: number, z: number, radius: number): void {
   const island = MeshBuilder.CreateCylinder(
     "island",
-    {
-      height: 5,
-      diameter: radius * 2,
-      tessellation: 12
-    },
+    { height: 6, diameter: radius * 2, tessellation: 16 },
     scene
   );
-
-  island.position.set(x, 1.5, z);
-  island.material = islandMaterial;
+  island.position.set(x, 1.8, z);
+  island.material = islandMat;
   obstacles.push({ x, z, radius });
 }
 
-createIsland(-90, 40, 45);
-createIsland(-160, 190, 35);
-createIsland(-25, 260, 50);
-createIsland(120, -160, 45);
-createIsland(350, 60, 55);
-createIsland(390, 250, 65);
-createIsland(-310, -70, 55);
+[
+  [-90, 40, 45],
+  [-160, 190, 35],
+  [-25, 260, 50],
+  [120, -160, 45],
+  [350, 60, 55],
+  [390, 250, 65],
+  [-310, -70, 55]
+].forEach(([x, z, r]) => createIsland(x, z, r));
 
-// --------------------------------------------------
-// MARINA DOCK AND PASSENGERS
-// --------------------------------------------------
+// Hedef şamandırası
+const targetBuoy = MeshBuilder.CreateCylinder(
+  "targetBuoy",
+  { height: 2.2, diameterTop: 0.6, diameterBottom: 1.8, tessellation: 12 },
+  scene
+);
+targetBuoy.material = buoyMat;
+targetBuoy.position.set(18, 0.8, -15);
 
-const marinaX = 18;
-const marinaZ = -15;
+function syncTargetBuoy(): void {
+  if (!targetPosition) {
+    targetBuoy.setEnabled(false);
+    return;
+  }
+  const latScale = 111320 / 5;
+  const lngScale = (111320 * Math.cos((36.7535 * Math.PI) / 180)) / 5;
+  const x = (targetPosition.lng - 28.9418) * lngScale;
+  const z = (targetPosition.lat - 36.7535) * latScale;
+  targetBuoy.setEnabled(true);
+  targetBuoy.position.set(x, 0.8 + Math.sin(performance.now() * 0.004) * 0.2, z);
+}
 
+// İskele ve yolcular
 const dock = MeshBuilder.CreateBox("marina-dock", { width: 13, height: 0.7, depth: 32 }, scene);
-dock.position.set(marinaX, 0, marinaZ);
-dock.material = deckMaterial;
+dock.position.set(18, 0, -15);
+dock.material = deckMat;
 
-const passengerMaterial = material("passenger-clothes", new Color3(0.9, 0.48, 0.15), 0.5);
-const skinMaterial = material("passenger-skin", new Color3(0.75, 0.52, 0.36), 0.5);
-
+const passengerMat = createMat("passenger-clothes", new Color3(0.95, 0.5, 0.15), 0.5);
+const skinMat = createMat("passenger-skin", new Color3(0.78, 0.54, 0.38), 0.5);
 const passengers: Mesh[] = [];
 
 function createPassenger(x: number, z: number): Mesh {
@@ -316,102 +279,92 @@ function createPassenger(x: number, z: number): Mesh {
 
   const body = MeshBuilder.CreateCylinder("passenger-body", { height: 1.25, diameter: 0.42 }, scene);
   body.position.y = 0.75;
-  body.material = passengerMaterial;
+  body.material = passengerMat;
   body.parent = person;
 
   const head = MeshBuilder.CreateSphere("passenger-head", { diameter: 0.42 }, scene);
   head.position.y = 1.55;
-  head.material = skinMaterial;
+  head.material = skinMat;
   head.parent = person;
 
   return person;
 }
 
-passengers.push(createPassenger(14, -28));
-passengers.push(createPassenger(18, -28));
-passengers.push(createPassenger(22, -28));
+passengers.push(createPassenger(14, -28), createPassenger(18, -28), createPassenger(22, -28));
 
-// --------------------------------------------------
-// WORLD LABELS
-// --------------------------------------------------
-
+// Dünya etiketleri
 function createLabel(name: string, x: number, z: number): void {
   const texture = new DynamicTexture(`label-${name}`, { width: 512, height: 128 }, scene, false);
   texture.hasAlpha = true;
 
-  const context = texture.getContext() as unknown as CanvasRenderingContext2D;
-  context.font = "bold 42px Arial";
-  context.fillStyle = "white";
-  context.textAlign = "center";
-  context.fillText(name, 256, 75);
+  const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.font = "bold 42px Arial";
+  ctx.fillStyle = "white";
+  ctx.textAlign = "center";
+  ctx.fillText(name, 256, 75);
   texture.update();
 
   const label = MeshBuilder.CreatePlane(`label-${name}`, { width: 32, height: 8 }, scene);
-  const labelMaterial = new StandardMaterial(`labelMat-${name}`, scene);
-  labelMaterial.diffuseTexture = texture;
-  labelMaterial.opacityTexture = texture;
-  labelMaterial.emissiveColor = Color3.White();
-  labelMaterial.disableLighting = true;
+  const labelMat = new StandardMaterial(`labelMat-${name}`, scene);
+  labelMat.diffuseTexture = texture;
+  labelMat.opacityTexture = texture;
+  labelMat.emissiveColor = Color3.White();
+  labelMat.disableLighting = true;
 
-  label.material = labelMaterial;
+  label.material = labelMat;
   label.position.set(x, 12, z);
   label.billboardMode = Mesh.BILLBOARDMODE_ALL;
 }
 
-bays.forEach((bay) => {
-  createLabel(bay.name, bay.x, bay.z);
-});
+bays.forEach((bay) => createLabel(bay.name, bay.x, bay.z));
 
-// --------------------------------------------------
-// WATER WAKE
-// --------------------------------------------------
-
+// Dümen suyu izi
 const wakeParts: Mesh[] = [];
-
-for (let i = 0; i < 5; i++) {
-  const foam = MeshBuilder.CreateBox(`wake-${i}`, { width: 1.3, height: 0.04, depth: 2.2 }, scene);
-  foam.material = foamMaterial;
+for (let i = 0; i < 6; i++) {
+  const foam = MeshBuilder.CreateBox(`wake-${i}`, { width: 1.4, height: 0.05, depth: 2.4 }, scene);
+  foam.material = foamMat;
   foam.parent = yacht;
-  foam.position.set(0, 0.1, -8 - i * 2.5);
-  foam.scaling.x = 0.6;
+  foam.position.set(0, 0.12, -8 - i * 2.6);
+  foam.scaling.x = 0.65;
   wakeParts.push(foam);
 }
 
-// --------------------------------------------------
-// MOVEMENT
-// --------------------------------------------------
-
+// Yardımcı fonksiyonlar
 function normalizeAngle(angle: number): number {
   return ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
 }
 
+let alertTimer: number | undefined;
 function showAlert(message: string): void {
   alertBox.textContent = message;
   alertBox.classList.remove("hidden");
-
-  window.setTimeout(() => {
+  window.clearTimeout(alertTimer);
+  alertTimer = window.setTimeout(() => {
     alertBox.classList.add("hidden");
-  }, 2500);
+  }, 2600);
 }
 
 function checkCollisions(): void {
-  for (const obstacle of obstacles) {
-    const dx = yacht.position.x - obstacle.x;
-    const dz = yacht.position.z - obstacle.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
+  for (const obs of obstacles) {
+    const dx = yacht.position.x - obs.x;
+    const dz = yacht.position.z - obs.z;
+    const dist = Math.hypot(dx, dz);
 
-    if (distance < obstacle.radius + 5) {
+    if (dist < obs.radius + 5) {
       speed = 0;
       throttle = 0;
       joystickY = 0;
       throttleInput.value = "0";
       throttleValue.textContent = "0%";
+      hullIntegrity = Math.max(0, hullIntegrity - 5);
+      score = Math.max(0, score - 25);
 
-      hullIntegrity = Math.max(0, hullIntegrity - 2);
-      showAlert(`KARA TEMASI! Gövde durumu: %${hullIntegrity}`);
+      const nx = dx / Math.max(dist, 0.1);
+      const nz = dz / Math.max(dist, 0.1);
+      yacht.position.x += nx * 2.5;
+      yacht.position.z += nz * 2.5;
 
-      yacht.position.x += (dx / Math.max(distance, 0.1)) * 2;
-      yacht.position.z += (dz / Math.max(distance, 0.1)) * 2;
+      showAlert(`KARA TEMASI! Gövde: %${hullIntegrity} | Skor: ${score}`);
     }
   }
 }
@@ -421,93 +374,83 @@ function updateZone(): void {
   let shortest = Infinity;
 
   for (const bay of bays) {
-    const dx = yacht.position.x - bay.x;
-    const dz = yacht.position.z - bay.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
-
-    if (distance < shortest) {
-      shortest = distance;
+    const dist = Math.hypot(yacht.position.x - bay.x, yacht.position.z - bay.z);
+    if (dist < shortest) {
+      shortest = dist;
       nearest = bay;
     }
   }
 
-  zoneElement.textContent = shortest < 100 ? nearest.name : "Göcek Körfezi";
-
+  zoneEl.textContent = shortest < 100 ? nearest.name : "Göcek Körfezi";
   const depth = Math.max(3, 22 - Math.max(0, 120 - shortest) * 0.12);
-  depthElement.textContent = depth.toFixed(1);
+  depthEl.textContent = depth.toFixed(1);
 
   if (depth < 5 && Math.abs(speed) > 2) {
-    showAlert("SIĞ SU UYARISI!");
+    showAlert("SIĞ SU UYARISI! Hızını düşür.");
   }
 }
 
 function updateMovement(delta: number): void {
   const dt = Math.min(delta, 0.05);
+  missionTime += dt;
+
+  // Hafif dalga yalpası
+  yacht.position.y = Math.sin(performance.now() * 0.0025) * 0.08;
+  yacht.rotation.x = Math.sin(performance.now() * 0.002) * 0.015;
 
   if (anchored) {
-    speed *= 0.94;
-    if (Math.abs(speed) < 0.02) {
-      speed = 0;
-    }
-    speedElement.textContent = (Math.abs(speed) * 1.9).toFixed(1);
-    gearElement.textContent = "N";
+    speed *= 0.92;
+    if (Math.abs(speed) < 0.02) speed = 0;
+    speedEl.textContent = (Math.abs(speed) * 1.9).toFixed(1);
+    gearEl.textContent = "N";
+    wakeParts.forEach((p) => (p.visibility = 0));
     updateZone();
     return;
   }
 
-  const effectiveThrottle = Math.abs(joystickY) > 0.05 ? joystickY * 100 : throttle;
-  const desiredSpeed = effectiveThrottle * 0.085;
-  speed += (desiredSpeed - speed) * dt * 1.2;
+  const activeThrottle = Math.abs(joystickY) > 0.05 ? joystickY * 100 : throttle;
+  const desiredSpeed = activeThrottle * 0.1;
+  speed += (desiredSpeed - speed) * dt * 1.4;
 
-  const steeringEffect = 0.22 + Math.min(1, Math.abs(speed) / 2.5);
-  const reverseDirection = speed < -0.1 ? -1 : 1;
-
-  heading = normalizeAngle(heading + rudder * steeringEffect * reverseDirection * dt * 0.8);
+  const steerFactor = 0.28 + Math.min(1, Math.abs(speed) / 2.2);
+  const rev = speed < -0.1 ? -1 : 1;
+  heading = normalizeAngle(heading + rudder * steerFactor * rev * dt * 0.9);
 
   const forward = new Vector3(Math.sin(heading), 0, Math.cos(heading));
   const sideways = new Vector3(Math.cos(heading), 0, -Math.sin(heading));
 
-  yacht.position.addInPlace(forward.scale(speed * dt * 7));
-  yacht.position.addInPlace(sideways.scale(bowThruster * dt * 3));
+  yacht.position.addInPlace(forward.scale(speed * dt * 7.5));
+  yacht.position.addInPlace(sideways.scale(bowThruster * dt * 3.5));
 
   yacht.rotation.y = heading;
-  yacht.rotation.z = -rudder * Math.min(0.12, Math.abs(speed) * 0.012);
-  yacht.rotation.x = Math.sin(performance.now() * 0.001) * Math.min(0.035, Math.abs(speed) * 0.003);
+  yacht.rotation.z = -rudder * Math.min(0.14, Math.abs(speed) * 0.014);
 
   const knots = Math.abs(speed) * 1.9;
-  speedElement.textContent = knots.toFixed(1);
-  gearElement.textContent = effectiveThrottle > 3 ? "F" : effectiveThrottle < -3 ? "R" : "N";
+  speedEl.textContent = knots.toFixed(1);
+  gearEl.textContent = activeThrottle > 3 ? "F" : activeThrottle < -3 ? "R" : "N";
 
-  wakeParts.forEach((part) => {
-    part.visibility = Math.abs(speed) > 0.4 ? 1 : 0;
+  wakeParts.forEach((part, idx) => {
+    part.visibility = Math.abs(speed) > 0.35 ? Math.max(0.15, 1 - idx * 0.14) : 0;
   });
 
   checkCollisions();
   updateZone();
 }
 
-// --------------------------------------------------
-// CONTROLS
-// --------------------------------------------------
-
+// Kontroller
 throttleInput.addEventListener("input", () => {
   throttle = Number(throttleInput.value);
   throttleValue.textContent = `${Math.round(throttle)}%`;
 });
 
 const keys = new Set<string>();
-
-window.addEventListener("keydown", (event) => {
-  keys.add(event.key.toLowerCase());
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) {
-    event.preventDefault();
+window.addEventListener("keydown", (e) => {
+  keys.add(e.key.toLowerCase());
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) {
+    e.preventDefault();
   }
 });
-
-window.addEventListener("keyup", (event) => {
-  keys.delete(event.key.toLowerCase());
-});
-
+window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur", () => {
   keys.clear();
   joystickX = 0;
@@ -519,28 +462,17 @@ function updateKeyboard(): void {
   rudder = joystickX;
   bowThruster = 0;
 
-  if (keys.has("a") || keys.has("arrowleft")) {
-    rudder = -1;
-  }
-
-  if (keys.has("d") || keys.has("arrowright")) {
-    rudder = 1;
-  }
-
-  if (keys.has("q")) {
-    bowThruster = -1;
-  }
-
-  if (keys.has("e")) {
-    bowThruster = 1;
-  }
+  if (keys.has("a") || keys.has("arrowleft")) rudder = -1;
+  if (keys.has("d") || keys.has("arrowright")) rudder = 1;
+  if (keys.has("q")) bowThruster = -1;
+  if (keys.has("e")) bowThruster = 1;
 
   if (keys.has("w") || keys.has("arrowup")) {
-    throttle = 65;
-    throttleInput.value = "65";
+    throttle = 70;
+    throttleInput.value = "70";
   } else if (keys.has("s") || keys.has("arrowdown")) {
-    throttle = -45;
-    throttleInput.value = "-45";
+    throttle = -50;
+    throttleInput.value = "-50";
   } else {
     throttle = Number(throttleInput.value);
   }
@@ -548,29 +480,27 @@ function updateKeyboard(): void {
   throttleValue.textContent = `${Math.round(throttle)}%`;
 }
 
-const joystickBase = getElement("joystick-base");
-const joystickKnob = getElement("joystick-knob");
-let joystickActive = false;
+const joystickBase = el("joystick-base");
+const joystickKnob = el("joystick-knob");
 
-function moveJoystick(event: PointerEvent): void {
+function moveJoystick(e: PointerEvent): void {
   if (!joystickActive) return;
-
   const rect = joystickBase.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
-  const maxDistance = rect.width * 0.32;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxDist = rect.width * 0.32;
 
-  let dx = event.clientX - centerX;
-  let dy = event.clientY - centerY;
-  const distance = Math.sqrt(dx * dx + dy * dy);
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const dist = Math.hypot(dx, dy);
 
-  if (distance > maxDistance) {
-    dx = (dx / distance) * maxDistance;
-    dy = (dy / distance) * maxDistance;
+  if (dist > maxDist) {
+    dx = (dx / dist) * maxDist;
+    dy = (dy / dist) * maxDist;
   }
 
-  joystickX = Math.max(-1, Math.min(1, dx / maxDistance));
-  joystickY = Math.max(-1, Math.min(1, -dy / maxDistance));
+  joystickX = Math.max(-1, Math.min(1, dx / maxDist));
+  joystickY = Math.max(-1, Math.min(1, -dy / maxDist));
   joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
@@ -581,106 +511,94 @@ function releaseJoystick(): void {
   joystickKnob.style.transform = "translate(0, 0)";
 }
 
-joystickBase.addEventListener("pointerdown", (event) => {
+joystickBase.addEventListener("pointerdown", (e) => {
   joystickActive = true;
-  joystickBase.setPointerCapture(event.pointerId);
-  moveJoystick(event);
+  joystickBase.setPointerCapture(e.pointerId);
+  moveJoystick(e);
 });
-
 joystickBase.addEventListener("pointermove", moveJoystick);
 joystickBase.addEventListener("pointerup", releaseJoystick);
 joystickBase.addEventListener("pointercancel", releaseJoystick);
 
-// --------------------------------------------------
-// ANCHOR, CAMERA, TIME
-// --------------------------------------------------
-
+// Demir, kamera ve saat
 function toggleAnchor(): void {
   if (!anchored) {
     if (Math.abs(speed) > 1.5) {
       showAlert("Demir atmadan önce hızını düşür!");
       return;
     }
-
     anchored = true;
     throttle = 0;
     joystickY = 0;
     throttleInput.value = "0";
     throttleValue.textContent = "0%";
-    showAlert("Demir atıldı.");
-    getElement("anchorBtn").textContent = "⚓ DEMİR AL";
+    el("anchorBtn").textContent = "⚓ DEMİR AL";
+    showAlert(`Demir atıldı (${chainLength}m zincir).`);
   } else {
     anchored = false;
-    showAlert("Demir alındı.");
-    getElement("anchorBtn").textContent = "⚓ DEMİR";
+    el("anchorBtn").textContent = "⚓ DEMİR";
+    showAlert("Demir alındı, seyir hazır.");
   }
 }
 
-getElement("anchorBtn").addEventListener("click", () => {
-  anchorPanel.classList.toggle("hidden");
-});
-
-getElement("closeAnchor").addEventListener("click", () => {
-  anchorPanel.classList.add("hidden");
-});
-
-getElement("anchorBtn").addEventListener("dblclick", toggleAnchor);
+el("anchorBtn").addEventListener("click", () => anchorPanel.classList.toggle("hidden"));
+el("closeAnchor").addEventListener("click", () => anchorPanel.classList.add("hidden"));
+el("anchorBtn").addEventListener("dblclick", toggleAnchor);
 
 chainSlider.addEventListener("input", () => {
-  chainValue.textContent = chainSlider.value;
+  chainLength = Number(chainSlider.value);
+  chainValue.textContent = String(chainLength);
 });
 
 chainSlider.addEventListener("change", () => {
-  const depth = Number(depthElement.textContent);
-  const chain = Number(chainSlider.value);
+  const depth = Number(depthEl.textContent);
   anchorAdvice.textContent =
-    chain < depth * 3 ? "Zincir kısa olabilir. Daha fazla zincir ver." : "Zincir uzunluğu uygun görünüyor.";
+    chainLength < depth * 3
+      ? "Zincir kısa olabilir. Daha fazla zincir ver."
+      : "Zincir uzunluğu uygun görünüyor.";
 });
 
-getElement("cameraBtn").addEventListener("click", () => {
+el("cameraBtn").addEventListener("click", () => {
   cameraMode = (cameraMode + 1) % 3;
-  const names = ["Takip", "Yakın", "Üstten"];
-  showAlert(`Kamera: ${names[cameraMode]}`);
+  const labels = ["Takip", "Yakın", "Üstten"];
+  showAlert(`Kamera: ${labels[cameraMode]}`);
 });
 
 function updateTimeMode(): void {
   timeMode = (timeMode + 1) % 3;
-
   if (timeMode === 0) {
-    scene.clearColor = new Color4(0.55, 0.76, 0.88, 1);
-    sunLight.intensity = 1.1;
-    skyLight.intensity = 0.9;
-    getElement("timeBtn").textContent = "☀️";
+    scene.clearColor = new Color4(0.45, 0.72, 0.88, 1);
+    scene.fogColor = new Color3(0.55, 0.78, 0.9);
+    sunLight.intensity = 1.2;
+    skyLight.intensity = 0.95;
+    el("timeBtn").textContent = "☀️";
   } else if (timeMode === 1) {
     scene.clearColor = new Color4(0.9, 0.45, 0.25, 1);
-    sunLight.intensity = 0.55;
+    scene.fogColor = new Color3(0.88, 0.5, 0.32);
+    sunLight.intensity = 0.6;
     skyLight.intensity = 0.65;
-    getElement("timeBtn").textContent = "🌅";
+    el("timeBtn").textContent = "🌅";
   } else {
-    scene.clearColor = new Color4(0.015, 0.035, 0.1, 1);
-    sunLight.intensity = 0.12;
-    skyLight.intensity = 0.2;
-    getElement("timeBtn").textContent = "🌙";
+    scene.clearColor = new Color4(0.02, 0.04, 0.11, 1);
+    scene.fogColor = new Color3(0.03, 0.06, 0.14);
+    sunLight.intensity = 0.15;
+    skyLight.intensity = 0.25;
+    el("timeBtn").textContent = "🌙";
   }
 }
+el("timeBtn").addEventListener("click", updateTimeMode);
 
-getElement("timeBtn").addEventListener("click", updateTimeMode);
-
-// --------------------------------------------------
-// MAP AND MINIMAP
-// --------------------------------------------------
-
+// Harita ve minimap
 const originLat = 36.7535;
 const originLng = 28.9418;
 
 function worldToLatLng(x: number, z: number): L.LatLng {
-  const metersPerDegreeLat = 111320;
-  const metersPerDegreeLng = 111320 * Math.cos((originLat * Math.PI) / 180);
-  const simulatedMetersPerUnit = 5;
-
+  const latPerDeg = 111320;
+  const lngPerDeg = 111320 * Math.cos((originLat * Math.PI) / 180);
+  const metersPerUnit = 5;
   return L.latLng(
-    originLat + (z * simulatedMetersPerUnit) / metersPerDegreeLat,
-    originLng + (x * simulatedMetersPerUnit) / metersPerDegreeLng
+    originLat + (z * metersPerUnit) / latPerDeg,
+    originLng + (x * metersPerUnit) / lngPerDeg
   );
 }
 
@@ -690,114 +608,89 @@ function distanceNm(a: L.LatLng, b: L.LatLng): number {
   const lat2 = (b.lat * Math.PI) / 180;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
   const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return (2 * R * Math.asin(Math.sqrt(h))) / 1852;
 }
 
 function updateTargetInfo(): void {
   if (!targetPosition) return;
-
   const current = worldToLatLng(yacht.position.x, yacht.position.z);
-  const distance = distanceNm(current, targetPosition);
-
-  getElement("targetInfo").textContent = `Hedefe kalan yaklaşık mesafe: ${distance.toFixed(2)} deniz mili`;
-  getElement("map-distance").textContent = `Hedef: ${distance.toFixed(2)} NM`;
+  const nm = distanceNm(current, targetPosition);
+  el("targetInfo").textContent = `Hedefe kalan mesafe: ${nm.toFixed(2)} deniz mili`;
+  el("map-distance").textContent = `Hedef: ${nm.toFixed(2)} NM`;
 }
 
 function initializeMap(): void {
   if (map) return;
-
   map = L.map("full-map").setView([originLat, originLng], 13);
-
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "© OpenStreetMap contributors",
+    attribution: "&copy; OpenStreetMap contributors",
     maxZoom: 19
   }).addTo(map);
 
-  for (const bay of bays) {
-    L.marker([bay.lat, bay.lng])
-      .addTo(map)
-      .bindPopup(`<strong>${bay.name}</strong><br>Simülasyon noktası`);
-  }
+  bays.forEach((bay) => {
+    L.marker([bay.lat, bay.lng]).addTo(map!).bindPopup(`<strong>${bay.name}</strong>`);
+  });
 
-  boatMarker = L.marker([originLat, originLng], { title: "Yatın konumu" })
-    .addTo(map)
-    .bindPopup("Yatın konumu");
+  boatMarker = L.marker([originLat, originLng], { title: "Yat" }).addTo(map).bindPopup("Yat");
 
-  map.on("click", (event: L.LeafletMouseEvent) => {
-    targetPosition = event.latlng;
-    if (targetMarker) {
-      targetMarker.remove();
-    }
-    targetMarker = L.marker(event.latlng).addTo(map!).bindPopup("Hedef noktan").openPopup();
+  map.on("click", (ev: L.LeafletMouseEvent) => {
+    targetPosition = ev.latlng;
+    if (targetMarker) targetMarker.remove();
+    targetMarker = L.marker(ev.latlng).addTo(map!).bindPopup("Hedef").openPopup();
     updateTargetInfo();
   });
 }
 
 function updateBoatMarker(): void {
+  syncTargetBuoy();
   if (!map || !boatMarker) return;
   boatMarker.setLatLng(worldToLatLng(yacht.position.x, yacht.position.z));
-  if (targetPosition) {
-    updateTargetInfo();
-  }
+  if (targetPosition) updateTargetInfo();
 }
 
 function openMap(): void {
   mapModal.classList.remove("hidden");
   initializeMap();
-  window.setTimeout(() => {
-    map?.invalidateSize();
-  }, 100);
+  window.setTimeout(() => map?.invalidateSize(), 100);
 }
 
-getElement("mapBtn").addEventListener("click", openMap);
-getElement("expandMapBtn").addEventListener("click", openMap);
-
-getElement("closeMap").addEventListener("click", () => {
-  mapModal.classList.add("hidden");
-});
-
-getElement("clearTargetBtn").addEventListener("click", () => {
+el("mapBtn").addEventListener("click", openMap);
+el("expandMapBtn").addEventListener("click", openMap);
+el("closeMap").addEventListener("click", () => mapModal.classList.add("hidden"));
+el("clearTargetBtn").addEventListener("click", () => {
   targetPosition = null;
   if (targetMarker) {
     targetMarker.remove();
     targetMarker = null;
   }
-  getElement("targetInfo").textContent = "Hedef seçilmedi.";
-  getElement("map-distance").textContent = "Hedef seçilmedi";
+  el("targetInfo").textContent = "Hedef seçilmedi.";
+  el("map-distance").textContent = "Hedef seçilmedi";
 });
 
 function drawMinimap(): void {
-  if (!minimapContext) return;
+  if (!minimapCtx) return;
+  const ctx = minimapCtx;
+  const w = minimap.width;
+  const h = minimap.height;
 
-  const ctx = minimapContext;
-  const width = minimap.width;
-  const height = minimap.height;
-
-  ctx.clearRect(0, 0, width, height);
+  ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#15536c";
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, w, h);
 
   const scale = 0.35;
-
-  for (const obstacle of obstacles) {
-    const x = width / 2 + (obstacle.x - yacht.position.x) * scale;
-    const y = height / 2 + (obstacle.z - yacht.position.z) * scale;
-
+  for (const obs of obstacles) {
+    const x = w / 2 + (obs.x - yacht.position.x) * scale;
+    const y = h / 2 + (obs.z - yacht.position.z) * scale;
     ctx.fillStyle = "#527c52";
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(4, obstacle.radius * scale), 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(4, obs.radius * scale), 0, Math.PI * 2);
     ctx.fill();
   }
 
   ctx.save();
-  ctx.translate(width / 2, height / 2);
+  ctx.translate(w / 2, h / 2);
   ctx.rotate(-heading);
-
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.moveTo(0, -9);
@@ -806,107 +699,93 @@ function drawMinimap(): void {
   ctx.lineTo(-6, 8);
   ctx.closePath();
   ctx.fill();
-
   ctx.restore();
 }
 
-// --------------------------------------------------
-// GAME MODES & MISSIONS
-// --------------------------------------------------
-
+// Modlar ve görevler
 function startMode(mode: GameMode): void {
   gameMode = mode;
   missionCompleted = false;
   guestPickedUp = false;
+  missionTime = 0;
 
-  passengers.forEach((person) => {
-    person.setEnabled(true);
-  });
+  passengers.forEach((p) => p.setEnabled(true));
+  yacht.position.set(18, 0, -65);
+  heading = 0;
+  speed = 0;
+  throttle = 0;
+  rudder = 0;
+  joystickY = 0;
+  anchored = false;
+  throttleInput.value = "0";
+  throttleValue.textContent = "0%";
 
   if (mode === "guest") {
-    yacht.position.set(18, 0, -65);
-    speed = 0;
-    throttle = 0;
-    rudder = 0;
-    joystickY = 0;
-    anchored = false;
-    throttleInput.value = "0";
-    throttleValue.textContent = "0%";
-    targetPosition = L.latLng(36.7535, 28.9418);
+    targetPosition = L.latLng(bays[0].lat, bays[0].lng);
+    showAlert("Görev: Göcek Marina'ya yaklaş ve yolcuları al!");
+  } else if (mode === "training") {
+    targetPosition = L.latLng(bays[3].lat, bays[3].lng);
+    showAlert("Eğitim: Yassıca Adaları civarında manevra yap.");
+  } else if (mode === "practice") {
+    showAlert("Manevra pratiği: Gaz, dümen ve baş pervaneyi dene.");
+  } else if (mode === "colreg") {
+    targetPosition = L.latLng(bays[4].lat, bays[4].lng);
+    showAlert("COLREG: Fethiye Körfezi'ne güvenli seyir yap.");
+  } else {
+    showAlert("Serbest seyir başladı!");
   }
 
   modeModal.classList.add("hidden");
-
-  switch (mode) {
-    case "free":
-      showAlert("Serbest seyir başladı.");
-      break;
-    case "guest":
-      showAlert("Misafir transferi başladı. Göcek Marina'ya git.");
-      break;
-    case "training":
-      showAlert("Manevra eğitimi: Hızını düşür ve yanaş.");
-      break;
-    case "practice":
-      showAlert("Manevra pratiği başladı.");
-      break;
-    case "colreg":
-      showAlert("COLREG eğitimi başladı. Trafiği gözlemle.");
-      break;
-  }
 }
 
-document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const mode = button.dataset.mode as GameMode;
+document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.mode as GameMode;
     startMode(mode);
   });
 });
 
 function checkMissions(): void {
-  if (gameMode !== "guest" || missionCompleted) return;
+  if (missionCompleted) return;
 
-  const pickup = bays[0];
-  const destination = bays[1];
+  if (gameMode === "guest") {
+    const pickup = bays[0];
+    const dest = bays[1];
+    const pickupDist = Math.hypot(yacht.position.x - pickup.x, yacht.position.z - pickup.z);
+    const destDist = Math.hypot(yacht.position.x - dest.x, yacht.position.z - dest.z);
 
-  const pickupDistance = Math.hypot(yacht.position.x - pickup.x, yacht.position.z - pickup.z);
-  const destinationDistance = Math.hypot(yacht.position.x - destination.x, yacht.position.z - destination.z);
-
-  if (!guestPickedUp && pickupDistance < 22) {
-    if (Math.abs(speed) < 1.5) {
-      passengers.forEach((person) => person.setEnabled(false));
-      guestPickedUp = true;
-      showAlert("Yolcular yata bindi! Şimdi Bedri Rahmi Koyu'na git.");
-      targetPosition = L.latLng(destination.lat, destination.lng);
+    if (!guestPickedUp && pickupDist < 24) {
+      if (Math.abs(speed) < 1.5) {
+        passengers.forEach((p) => p.setEnabled(false));
+        guestPickedUp = true;
+        score += 100;
+        targetPosition = L.latLng(dest.lat, dest.lng);
+        showAlert(`Yolcular alındı (+100 puan)! Bedri Rahmi Koyu'na git (${missionTime.toFixed(0)}s).`);
+      } else {
+        showAlert("Yolcu almak için hızını düşür!");
+      }
       return;
     }
 
-    showAlert("Yolcu almak için hızını düşür!");
-    return;
-  }
-
-  if (guestPickedUp && destinationDistance < 22) {
-    if (Math.abs(speed) < 1.5) {
-      missionCompleted = true;
-      showAlert("Transfer tamamlandı! Yolcular güvenle indirildi.");
-    } else {
-      showAlert("Yolcuları indirmek için hızını düşür!");
+    if (guestPickedUp && destDist < 24) {
+      if (Math.abs(speed) < 1.5) {
+        missionCompleted = true;
+        score += 200;
+        showAlert(`Transfer tamamlandı! Toplam Skor: ${score}`);
+      } else {
+        showAlert("Yolcuları indirmek için hızını düşür!");
+      }
     }
   }
 }
 
-// --------------------------------------------------
-// COMPASS & LOOP
-// --------------------------------------------------
-
 function updateCompass(): void {
-  const degrees = (normalizeAngle(heading) * 180) / Math.PI;
-  compassElement.textContent = `${Math.round(degrees).toString().padStart(3, "0")}°`;
-  windElement.textContent = "8 kn";
+  const deg = (normalizeAngle(heading) * 180) / Math.PI;
+  compassEl.textContent = `${Math.round(deg).toString().padStart(3, "0")}°`;
+  windEl.textContent = "8 kn";
 }
 
 let lastTime = performance.now();
-
 engine.runRenderLoop(() => {
   const now = performance.now();
   const delta = (now - lastTime) / 1000;
@@ -923,10 +802,7 @@ engine.runRenderLoop(() => {
   scene.render();
 });
 
-window.addEventListener("resize", () => {
-  engine.resize();
-});
+window.addEventListener("resize", () => engine.resize());
 
 throttleInput.value = "0";
 throttleValue.textContent = "0%";
-showAlert("Blue Horizon'a hoş geldin kaptan!");
