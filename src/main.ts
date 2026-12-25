@@ -332,7 +332,7 @@ const camera = new FreeCamera(
   new Vector3(0, 8, -19),
   scene
 );
-
+scene.activeCamera = camera;
 camera.minZ = 0.1;
 camera.maxZ = 3000;
 camera.fov = 0.85;
